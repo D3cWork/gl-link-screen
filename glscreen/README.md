@@ -20,16 +20,19 @@ SF Pro and SF Symbols are licensed for Apple's platforms only, so they aren't us
 ## Pages
 
 **Overview** (Internet, Battery, the SIM in use, Health, Devices, Uptime) · **Cellular** (the
-SIMs, data this month, which SIM to use, Airplane Mode; a SIM's page) · **Router** (Health and
-the system's readings) · **Messages** (conversations; one, marked read as it opens) ·
-**More**: Wi-Fi (networks on and off), Wi-Fi Repeater (nearby networks, joining, with the
-on-screen keyboard), VPN (connect, disconnect), Alerts, GL's screen, Restart. Internet's
-uplinks open from Overview.
+SIMs, data this month, which SIM to use, Airplane Mode; a SIM's page) · **Automations**
+(each one's state; one's page: when, only if, do, and pausing it for 1 or 4 hours, until
+tomorrow morning or until resumed, resuming it, turning it on or off; making and changing them
+stays in the apps) · **Messages** (conversations; one, marked read as it opens) · **More**:
+Wi-Fi (networks on and off), Wi-Fi Repeater (nearby networks, joining, with the on-screen
+keyboard), VPN (connect, disconnect), Alerts, Health, GL's screen, Restart. Internet's uplinks
+open from Overview; **Router** (Health and the system's readings) from Overview's Health tile
+and More → Health.
 
 Changes ask first (an iOS alert), run under a spinner and say how they went.
 
 **Live:** gllinkd's events stream (`WS /v1/events`, a small client in `api.py`) brings battery,
-SIMs, the system's readings, Wi-Fi and alerts as they change; the rest is read every so often,
+SIMs, the system's readings, Wi-Fi, automations and alerts as they change; the rest is read every so often,
 and only while the screen is on. An alert lights the screen and says what it is.
 
 **Sleep and the lock** (`power.py`, `lock.py`) follow GL's screen settings, set in GL's web UI:

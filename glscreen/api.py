@@ -206,8 +206,9 @@ SOURCES = {
     "vpn": ("/v1/vpn", 30),
     "alerts": ("/v1/alerts", 60),
     "ext": ("/v1/ext", 15),               # router extensions: their entities and cards
+    "automations": ("/v1/automations", 30),
 }
-LIVE_EVERY = {"snapshot": 60, "wifi": 120, "ext": 120}
+LIVE_EVERY = {"snapshot": 60, "wifi": 120, "ext": 120, "automations": 120}
 
 
 class Store:
@@ -276,6 +277,19 @@ class Store:
                 exts.append(data)
                 self.data["ext"] = sorted(exts, key=lambda x: x.get("name", ""))
                 touched = "ext"
+            elif kind == "automation.changed":
+                items = list(self.data.get("automations") or [])
+                at = next((i for i, x in enumerate(items) if x.get("id") == data.get("id")), None)
+                if at is None:
+                    items.append(data)
+                else:
+                    items[at] = data
+                self.data["automations"] = items
+                touched = "automations"
+            elif kind == "automation.removed":
+                self.data["automations"] = [x for x in (self.data.get("automations") or [])
+                                            if x.get("id") != data]
+                touched = "automations"
             elif kind == "alert.raised":
                 self.live_alerts.append(data)
                 self.updated.pop("alerts", None)

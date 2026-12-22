@@ -71,4 +71,8 @@ class Overview(Page):
         return {"icon": "heart-pulse", "tint": tint, "caption": "Health",
                 "value": level.title() if level else "Checking",
                 "detail": detail, "detail_tint": t.LABEL2 if level in (None, "healthy") else tint,
-                "tap": lambda: self.app.select(2)}
+                "tap": self._open_router}
+
+    def _open_router(self):
+        from .router import Router
+        self.app.push(Router(self.app, back="Overview"))

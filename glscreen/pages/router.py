@@ -1,4 +1,5 @@
-"""Router: Health (as the app's Health page) and the system's readings."""
+"""Router: Health (as the app's Health page) and the system's readings. Opened from
+Overview's Health tile and from More: its tab is Automations'."""
 
 from .. import draw as dr
 from .. import fmt
@@ -16,7 +17,13 @@ class Router(Page):
     tab_icon = "router"
     sources = ("snapshot", "health")
 
+    def __init__(self, app, back=None):
+        super().__init__(app)
+        self.back_title = back
+
     def paint(self, p):
+        if self.back_title:
+            p.back(self.back_title, self.app.pop)
         snap = self.store.get("snapshot") or {}
         system = snap.get("system") or {}
         dev = snap.get("device") or {}
