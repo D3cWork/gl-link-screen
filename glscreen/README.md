@@ -29,7 +29,14 @@ keyboard), VPN (connect, disconnect), Alerts, Health, GL's screen, Restart. Inte
 open from Overview; **Router** (Health and the system's readings) from Overview's Health tile
 and More → Health.
 
-Changes ask first (an iOS alert), run under a spinner and say how they went.
+**Quick Controls**, pulled down from the status bar (`quick.py`): the brightness, then the
+app's Quick Controls tiles with its words: Wi-Fi, Guest Wi-Fi, VPN, Airplane, SIM,
+Environment, Lights, Re-register, Restart, each only where the router has it. Drag up or tap
+the handle to put it away. The brightness is GL's screen setting: applied as the slider moves,
+saved to uci (`gl_screen.generic.BRIGHTNESS`) when it's let go, so GL's web UI shows it too.
+
+The tab bar has icons alone. Changes ask first (an iOS alert), run under a spinner and say how
+they went.
 
 **Live:** gllinkd's events stream (`WS /v1/events`, a small client in `api.py`) brings battery,
 SIMs, the system's readings, Wi-Fi, automations and alerts as they change; the rest is read every so often,
@@ -63,5 +70,6 @@ Python 3.11 and Pillow 9.5 (GL's feed): no numpy, no other packages.
 | `power.py`, `lock.py` | Sleep, wake, brightness, the power key, `gl_screen` on ubus; the passcode |
 | `theme.py`, `draw.py`, `ui.py` | The look, the primitives, the page painter |
 | `app.py` | Status bar, tab bar, navigation, gestures, alerts, the loop |
+| `quick.py` | Quick Controls and the brightness, pulled down from the status bar |
 | `pages/` | One module per tab |
 | `fonts/` | Inter and Lucide, with their licences |

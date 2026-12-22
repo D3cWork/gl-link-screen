@@ -63,7 +63,8 @@ class Painter:
         y = self.y + 22
         w = dr.text(self.img, (t.MARGIN, y), s, t.LARGE_TITLE, max_w=t.W - 2 * t.MARGIN)
         if badge:
-            dr.pill(self.img, t.MARGIN + w + 6, y - 7, badge, t.LABEL2)
+            # Centred on the title's capitals, as iOS centres a badge beside a title.
+            dr.pill(self.img, t.MARGIN + w + 6, y - dr.cap_height(t.LARGE_TITLE) / 2, badge, t.LABEL2)
         self.y = y + 4
         if detail:
             dr.text(self.img, (t.MARGIN, self.y + 11), detail, t.CAPTION, t.LABEL2,

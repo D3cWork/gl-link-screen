@@ -207,6 +207,7 @@ SOURCES = {
     "alerts": ("/v1/alerts", 60),
     "ext": ("/v1/ext", 15),               # router extensions: their entities and cards
     "automations": ("/v1/automations", 30),
+    "environment": ("/v1/wifi/environment", 120),   # indoor or outdoor, for Quick Controls
 }
 LIVE_EVERY = {"snapshot": 60, "wifi": 120, "ext": 120, "automations": 120}
 

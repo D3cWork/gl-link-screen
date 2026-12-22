@@ -1,8 +1,9 @@
 """The screen: a status bar, the page, and a tab bar, as GL-Link's iPhone app is laid out.
 
 Tabs swipe left and right; a tapped row pushes its page, and a swipe right or the back button
-returns. Lists scroll with momentum. Anything that changes the router asks first (an iOS
-alert), then runs under a spinner, and says how it went.
+returns. Lists scroll with momentum. A drag down from the status bar pulls down Quick Controls
+and the brightness (`quick.py`). Anything that changes the router asks first (an iOS alert),
+then runs under a spinner, and says how it went.
 """
 
 import math
@@ -33,7 +34,6 @@ def ease_out(p):
 
 class Page:
     title = ""
-    tab_title = None  # under its tab's icon, when shorter than the title
     tab_icon = "info"
     sources = ()      # what to refresh when the page appears
 
@@ -117,6 +117,12 @@ class App:
         self.busy = None
         self.toast = None
         self._shown_version = None
+        from .quick import Quick
+        self.quick = Quick(self)
+        self.quick_k = 0.0          # how far Quick Controls is pulled down, 0 to 1
+        self.quick_open = False     # all the way, taking touches
+        self.brightness = settings.brightness if settings else 100
+        self._bright_sent = (0.0, None)
         self.top.appear()
         if settings and settings.passcode:
             from .lock import Lock
@@ -137,6 +143,7 @@ class App:
             self.lock = Lock(self.settings.passcode)
         self.dialog = None
         self.drag = None
+        self.quick_k, self.quick_open = 0.0, False
 
     def wake(self, why="power key"):
         self.last_touch = time.monotonic()
@@ -176,6 +183,7 @@ class App:
             self.settings.load()
             if not self.settings.passcode:
                 self.lock = None
+            self.brightness = self.settings.brightness
             if self.display and not self.asleep:
                 self.display.wake(self.settings.brightness)
             self.dirty = True
@@ -208,12 +216,81 @@ class App:
             self.top.appear()
         self.dirty = True
 
+    # -- Quick Controls -------------------------------------------------------------------
+
+    def _quick_to(self, target):
+        self.anim = {"kind": "quick", "start": time.monotonic(), "dur": 0.28,
+                     "from": self.quick_k, "to": target}
+        self.quick_open = False
+        self.dirty = True
+
+    def open_quick(self):
+        self._quick_to(1.0)
+
+    def close_quick(self):
+        self._quick_to(0.0)
+
+    def set_brightness(self, value, save=False):
+        """While the slider moves: applied at most ten times a second; let go, also saved."""
+        self.brightness = value
+        if self.settings:
+            self.settings.brightness = value
+        now = time.monotonic()
+        last, sent = self._bright_sent
+        if self.display and (save or (value != sent and now - last >= 0.1)):
+            self.display.set_brightness(value)
+            self._bright_sent = (now, value)
+        if save and self.settings:
+            from .power import save_brightness
+            save_brightness(value)
+        self.dirty = True
+
+    def _quick_touch(self, kind, x, y, ts):
+        """Touches while Quick Controls is down: the slider, a tile, or a drag up to close."""
+        if kind == "down":
+            self.drag = {"x0": x, "y0": y, "x": x, "y": y, "t": ts, "vx": 0.0, "vy": 0.0,
+                         "mode": "qpending"}
+            if self.quick.on_slider(x, y):
+                self.drag["mode"] = "bright"
+                self.set_brightness(self.quick.brightness_at(x))
+            return
+        d = self.drag
+        if d is None:
+            return
+        dt = max(1e-3, ts - d["t"])
+        d["vy"] = 0.5 * d["vy"] + 0.5 * (y - d["y"]) / dt
+        d["x"], d["y"], d["t"] = x, y, ts
+        dx, dy = x - d["x0"], y - d["y0"]
+        if kind == "move":
+            if d["mode"] == "bright":
+                self.set_brightness(self.quick.brightness_at(x))
+            elif d["mode"] == "qpending" and dy < -JITTER and abs(dy) > abs(dx):
+                d["mode"] = "qclose"
+            if d["mode"] == "qclose":
+                self.quick_k = max(0.0, min(1.0, 1 + dy / t.H))
+                self.dirty = True
+            return
+        self.drag = None
+        self.dirty = True
+        if d["mode"] == "bright":
+            self.set_brightness(self.quick.brightness_at(x), save=True)
+        elif d["mode"] == "qclose":
+            self._quick_to(0.0 if self.quick_k < 0.75 or d["vy"] < -FLICK else 1.0)
+        elif d["mode"] == "qpending" and max(abs(dx), abs(dy)) <= JITTER:
+            self.quick.tap(x, y)
+
     # -- asking, acting, telling ----------------------------------------------------------
 
     def confirm(self, title, message, action, fn, destructive=False):
         self.dialog = {"title": title, "message": message,
                        "buttons": [("Cancel", t.BLUE, None),
                                    (action, t.RED if destructive else t.BLUE, fn)]}
+        self.dirty = True
+
+    def choose(self, title, options):
+        """A choice, as a menu: [(label, checked, fn)], one under another, then Cancel."""
+        self.dialog = {"title": title, "message": "", "choices": options,
+                       "buttons": [("Cancel", t.BLUE, None)]}
         self.dirty = True
 
     def alert(self, title, message):
@@ -266,6 +343,10 @@ class App:
             return
         if self.busy:
             return
+        if (self.quick_open or (self.anim or {}).get("kind") == "quick") and not self.dialog:
+            if self.quick_open:
+                self._quick_touch(kind, x, y, ts)
+            return
         if kind == "down":
             self.momentum = 0.0
             self.drag = {"x0": x, "y0": y, "x": x, "y": y, "t": ts, "vx": 0.0, "vy": 0.0,
@@ -284,7 +365,10 @@ class App:
         if kind == "move":
             if d["mode"] == "pending" and not self.dialog and max(abs(dx), abs(dy)) > JITTER:
                 in_content = t.CONTENT_TOP <= d["y0"] < t.CONTENT_BOTTOM
-                if abs(dx) > abs(dy) and in_content and not self.anim:
+                if d["y0"] < t.STATUS_H + 6 and dy > abs(dx) and not self.anim:
+                    # From the status bar, down: Quick Controls, following the finger.
+                    d["mode"] = "quick"
+                elif abs(dx) > abs(dy) and in_content and not self.anim:
                     d["mode"] = "back" if len(self.stacks[self.tab]) > 1 else "pager"
                 elif in_content:
                     d["mode"] = "scroll"
@@ -296,6 +380,8 @@ class App:
                 d["offset"] = dx / 3 if edge else dx
             elif d["mode"] == "back":
                 d["offset"] = max(0.0, dx)
+            elif d["mode"] == "quick":
+                self.quick_k = max(0.0, min(1.0, dy / (t.H * 0.8)))
             self.dirty = True
             return
         # up
@@ -306,6 +392,8 @@ class App:
             self._tap(x, y)
         elif d["mode"] == "scroll":
             self.momentum = -d["vy"]
+        elif d["mode"] == "quick":
+            self._quick_to(1.0 if self.quick_k > 0.33 or d["vy"] > FLICK else 0.0)
         elif d["mode"] == "pager":
             go = 0
             if (dx < -t.W * 0.3 or d["vx"] < -FLICK) and self.tab < len(self.stacks) - 1:
@@ -335,7 +423,7 @@ class App:
 
     def _tap(self, x, y):
         if self.dialog:
-            for box, fn in self.dialog.get("_buttons", []):
+            for box, fn in self.dialog.get("_choices", []) + self.dialog.get("_buttons", []):
                 if box[0] <= x < box[2] and box[1] <= y < box[3]:
                     self.dialog = None
                     if fn:
@@ -368,9 +456,14 @@ class App:
             p = min(1.0, (now - a["start"]) / a["dur"])
             a["p"] = ease_out(p)
             moving = True
+            if a["kind"] == "quick" and p < 1:
+                self.quick_k = a["from"] + (a["to"] - a["from"]) * a["p"]
             if p >= 1:
                 self.anim = None
-                if a["kind"] == "pager" and a["go"]:
+                if a["kind"] == "quick":
+                    self.quick_k = a["to"]
+                    self.quick_open = a["to"] >= 1
+                elif a["kind"] == "pager" and a["go"]:
                     self.tab += a["go"]
                     self.top.appear()
                 elif a["kind"] == "pop":
@@ -385,6 +478,9 @@ class App:
             self.minute = minute
             self.dirty = True
         wanted = set(self.top.sources) | {"snapshot", "wan"}
+        if self.quick_k > 0:
+            from .quick import SOURCES
+            wanted |= set(SOURCES)
         if self.store.wanted != wanted:
             # Poll what's on screen; the rest waits until its page opens.
             self.store.wanted = wanted
@@ -463,6 +559,9 @@ class App:
         img.paste(self._tab_bar_image(), (0, t.CONTENT_BOTTOM))
         if self.store.offline and not self.dialog:
             self._banner(img, "GL-Link isn't answering", t.ORANGE)
+        if self.quick_k > 0:
+            self._dim_all(img, 0.6 * self.quick_k)
+            img.paste(self.quick.paint(self.brightness), (0, round(-(1 - self.quick_k) * t.H)))
         if self.toast:
             self._toast(img)
         if self.dialog:
@@ -523,26 +622,28 @@ class App:
         return self._tab_img
 
     def _status_bar(self, img):
-        dr.text(img, (16, 15), self.minute, (13, "semibold"))
+        # Everything on one centre line, the bar's middle, as iOS's status bar.
+        mid = t.STATUS_H / 2
+        dr.text(img, (16, mid), self.minute, (13, "semibold"), anchor="lc")
         snap = self.store.get("snapshot") or {}
         bat = snap.get("battery")
         x = t.W - 12
         if bat:
             x -= 28
-            dr.battery(img, x, 10, bat.get("percent"), bat.get("charging"))
+            dr.battery(img, x, mid, bat.get("percent"), bat.get("charging"))
             x -= 6
         live = next((s for s in snap.get("slots") or [] if s.get("active") and s.get("signal")), None)
         if live:
             sig = live["signal"]
             kind = (sig.get("network_type") or "").replace(" SA", "").replace(" NSA", "")
             if kind:
-                x -= dr.text(img, (x, 15), kind, (11, "semibold"), anchor="rs") + 4
+                x -= dr.text(img, (x, mid), kind, (11, "semibold"), anchor="rc") + 4
             x -= 15
-            dr.bars(img, x, 14, sig.get("bars") or 0, h=9)
+            dr.bars(img, x, mid + 5, sig.get("bars") or 0, h=10)
             x -= 6
         wan = self.store.get("wan") or {}
         if any(i.get("kind") == "repeater" and i.get("online") for i in wan.get("interfaces") or []):
-            dr.icon(img, x - 7, 10, "wifi", 13)
+            dr.icon(img, x - 7, mid, "wifi", 13)
 
     def _tab_boxes(self):
         n = len(self.stacks)
@@ -561,13 +662,14 @@ class App:
             if on:
                 dr.rrect(img, (box[0] + 1, top + 3, box[2] - 1, t.H - 7), 13, t.CARD_PRESSED)
             tint = t.BLUE if on else t.LABEL
-            dr.icon(img, cx, top + 12, page.tab_icon, 14, tint)
-            dr.text(img, (cx, top + 27), page.tab_title or page.title, (8, "semibold"), tint, anchor="ms")
+            # Icons alone: five words don't fit a 240-pixel bar.
+            mid = (top + t.H - 4) / 2
+            dr.icon(img, cx, mid, page.tab_icon, 18, tint)
             if page.title == "Messages" and unread:
                 s = str(min(unread, 99))
                 bw = max(13, dr.width(s, (8, "bold")) + 7)
-                dr.rrect(img, (cx + 3, top + 2, cx + 3 + bw, top + 15), 7, t.RED)
-                dr.text(img, (cx + 3 + bw / 2, top + 9), s, (8, "bold"), anchor="mm")
+                dr.rrect(img, (cx + 4, mid - 15, cx + 4 + bw, mid - 2), 7, t.RED)
+                dr.text(img, (cx + 4 + bw / 2, mid - 8.5), s, (8, "bold"), anchor="mc")
 
     def _banner(self, img, s, tint):
         w = dr.width(s, t.CAPTION) + 28
@@ -590,13 +692,23 @@ class App:
         d = self.dialog
         self._dim_all(img, 0.55)
         w = 200
-        msg = wrap(d.get("message") or "", t.CAPTION, w - 28)
-        h = 22 + 18 + 14 * len(msg) + 12 + 38
+        msg = wrap(d.get("message") or "", t.CAPTION, w - 28) if d.get("message") else []
+        choices = d.get("choices") or []
+        h = 22 + (18 + 14 * len(msg) if msg else 4) + 12 + 38 + 38 * len(choices)
         x0, y0 = (t.W - w) / 2, (t.H - h) / 2
         dr.rrect(img, (x0, y0, x0 + w, y0 + h), 14, t.CARD_PRESSED)
         dr.text(img, (t.W / 2, y0 + 26), d["title"], (13, "semibold"), anchor="ms", max_w=w - 20)
         for i, line in enumerate(msg):
             dr.text(img, (t.W / 2, y0 + 44 + 14 * i), line, t.CAPTION, t.LABEL2, anchor="ms")
+        d["_choices"] = []
+        cy = y0 + 22 + (18 + 14 * len(msg) if msg else 4) + 12
+        for label, checked, fn in choices:
+            img.paste(t.SEPARATOR, (int(x0), int(cy), int(x0 + w), int(cy + 1)))
+            dr.text(img, (t.W / 2, cy + 19), label, (13, "medium"), t.BLUE, anchor="mm")
+            if checked:
+                dr.icon(img, x0 + w - 18, cy + 19, "check", 13, t.BLUE)
+            d["_choices"].append(((x0, cy, x0 + w, cy + 38), fn))
+            cy += 38
         by = y0 + h - 38
         img.paste(t.SEPARATOR, (int(x0), int(by), int(x0 + w), int(by + 1)))
         buttons = d["buttons"]
