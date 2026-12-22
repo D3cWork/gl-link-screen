@@ -51,6 +51,19 @@ def read_settings():
     return out
 
 
+def save_brightness(brightness):
+    """GL's own setting, as its web UI saves it: kept across sleep and restarts, and shown
+    there. Off the screen's thread: uci takes a moment."""
+    def run():
+        try:
+            subprocess.run(["uci", "set", f"gl_screen.generic.BRIGHTNESS={int(brightness)}"],
+                           timeout=5, check=True)
+            subprocess.run(["uci", "commit", "gl_screen"], timeout=5, check=True)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"brightness not saved: {e}", file=sys.stderr)
+    threading.Thread(target=run, daemon=True).start()
+
+
 class Settings:
     def __init__(self):
         self.load()
@@ -105,6 +118,11 @@ class Display:
         _platform("set_performance", 1)
         _platform("screen_active")
         self.on = True
+
+    @staticmethod
+    def set_brightness(brightness):
+        """Now, while awake: as GL's screen sets it."""
+        _platform("set_brightness", brightness)
 
     def sleep(self):
         _write(os.path.join(BACKLIGHT, "bl_power"), 1)

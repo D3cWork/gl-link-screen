@@ -199,7 +199,6 @@ def tomorrow_morning():
 
 class Automations(Page):
     title = "Automations"
-    tab_title = "Automate"
     tab_icon = "zap"
     sources = ("automations",)
 

@@ -128,13 +128,23 @@ def fit(s, style, max_w):
     return s[:lo].rstrip() + "…"
 
 
+@lru_cache(maxsize=None)
+def cap_height(style):
+    """How tall a capital (and a digit) stands above the baseline, in pixels."""
+    return -t.font(*style).getbbox("H", anchor="ls")[1]
+
+
 def text(img, xy, s, style=t.BODY, fill=t.LABEL, anchor="ls", max_w=None):
-    """Draws `s` (anchor as Pillow's: l/m/r and a/m/s/d); returns its width."""
+    """Draws `s` (anchor as Pillow's: l/m/r and a/m/s/d, or c: its capitals centred on y, as
+    iOS centres a label beside an icon or in a capsule); returns its width."""
     s = fit(clean(s), style, max_w)
     if not s:
         return 0
     size, weight = style
     key = ("cjk", size, None) if _is_cjk(s) else ("latin", size, weight)
+    if anchor[1] == "c":
+        xy = (xy[0], xy[1] + cap_height(style) / 2)
+        anchor = anchor[0] + "s"
     _blit(img, xy, s, key, anchor, fill)
     return _length(s, key)
 
@@ -183,7 +193,7 @@ def battery(img, x, cy, percent, charging=False, low_at=20):
     rrect(img, (x + w + 1, cy - 2, x + w + 3, cy + 2), 1, mix(t.BG, t.LABEL, 0.35))
     label = str(round(level))
     ink = t.BG if level > 40 or charging else t.LABEL
-    text(img, (x + w / 2, cy + 0.5), label, (9, "bold"), ink, anchor="mm")
+    text(img, (x + w / 2, cy), label, (9, "bold"), ink, anchor="mc")
     return w + 3
 
 
@@ -194,7 +204,7 @@ def pill(img, x, cy, s, tint, style=t.SMALL, anchor="l"):
     if anchor == "r":
         x -= w
     rrect(img, (x, cy - h / 2, x + w, cy + h / 2), 7, mix(t.CARD, tint, 0.22))
-    text(img, (x + w / 2, cy + 0.5), s, style, tint, anchor="mm")
+    text(img, (x + w / 2, cy), s, style, tint, anchor="mc")
     return w
 
 
