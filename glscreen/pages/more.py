@@ -1,8 +1,10 @@
-"""More: Wi-Fi, the repeater, VPN and alerts; this screen; restarting the router."""
+"""More: Wi-Fi, the repeater, VPN and alerts; this screen; the router's readings, and
+restarting it."""
 
 from .. import theme as t
 from ..app import Page
 from .alerts import alerts_of
+from .common import health_of
 
 
 def use_gl_screen(app):
@@ -17,7 +19,7 @@ def use_gl_screen(app):
 class More(Page):
     title = "More"
     tab_icon = "ellipsis"
-    sources = ("settings", "wifi", "vpn", "alerts", "ext")
+    sources = ("settings", "wifi", "vpn", "alerts", "ext", "health")
 
     def paint(self, p):
         p.large_title("More")
@@ -54,7 +56,10 @@ class More(Page):
         p.note("Brightness, the timeout and the passcode are GL's screen settings, in GL's web "
                "admin panel.")
         p.section("Router")
+        level, _ = health_of(self.store)
         p.group([
+            {"icon": "router", "icon_tint": t.BLUE, "label": "Health",
+             "value": level.title() if level else None, "tap": self._open("router")},
             {"icon": "rotate-ccw", "icon_tint": t.ORANGE, "label": "Restart", "chevron": False,
              "tap": self._restart},
         ])
@@ -70,6 +75,9 @@ class More(Page):
             elif which == "repeater":
                 from .repeater import Repeater
                 self.app.push(Repeater(self.app, back="More"))
+            elif which == "router":
+                from .router import Router
+                self.app.push(Router(self.app, back="More"))
             elif which == "vpn":
                 from .vpn import Vpn
                 self.app.push(Vpn(self.app))

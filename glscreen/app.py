@@ -33,6 +33,7 @@ def ease_out(p):
 
 class Page:
     title = ""
+    tab_title = None  # under its tab's icon, when shorter than the title
     tab_icon = "info"
     sources = ()      # what to refresh when the page appears
 
@@ -561,7 +562,7 @@ class App:
                 dr.rrect(img, (box[0] + 1, top + 3, box[2] - 1, t.H - 7), 13, t.CARD_PRESSED)
             tint = t.BLUE if on else t.LABEL
             dr.icon(img, cx, top + 12, page.tab_icon, 14, tint)
-            dr.text(img, (cx, top + 27), page.title, (8, "semibold"), tint, anchor="ms")
+            dr.text(img, (cx, top + 27), page.tab_title or page.title, (8, "semibold"), tint, anchor="ms")
             if page.title == "Messages" and unread:
                 s = str(min(unread, 99))
                 bw = max(13, dr.width(s, (8, "bold")) + 7)

@@ -12,6 +12,7 @@ import time
 from . import theme as t
 from .api import Client, Store
 from .app import App, run
+from .pages.automations import Automation, Automations, automations
 from .pages.cellular import Cellular, Slot
 from .pages.internet import Internet
 from .pages.messages import Messages, Thread, conversations
@@ -19,7 +20,7 @@ from .pages.more import More
 from .pages.overview import Overview
 from .pages.router import Router
 
-TABS = [Overview, Cellular, Router, Messages, More]
+TABS = [Overview, Cellular, Automations, Messages, More]
 
 
 def main():
@@ -59,7 +60,8 @@ def preview(app, store, out):
     """Each page, a pushed page, an alert and the spinner, as PNGs at 2x."""
     os.makedirs(out, exist_ok=True)
     deadline = time.monotonic() + 20
-    while time.monotonic() < deadline and not all(store.get(k) is not None for k in ("snapshot", "wan", "sms")):
+    while time.monotonic() < deadline and not all(store.get(k) is not None
+                                                  for k in ("snapshot", "wan", "sms", "automations")):
         time.sleep(0.3)
 
     def shot(name):
@@ -74,7 +76,14 @@ def preview(app, store, out):
     shot("6-internet")
     app.stacks[0][1:] = [Slot(app, "sim1")]
     shot("7-sim")
+    app.stacks[0][1:] = [Router(app, back="Overview")]
+    shot("17-router")
     app.stacks[0][1:] = []
+    if automations(store):
+        app.tab = 2
+        app.stacks[2].append(Automation(app, automations(store)[0]["id"]))
+        shot("18-automation")
+        app.stacks[2][1:] = []
     convs = conversations(store.get("sms"))
     if convs:
         app.tab = 3
