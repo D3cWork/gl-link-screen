@@ -48,6 +48,11 @@ backlight and the panel off, nothing drawn, nothing polled. The power key: a tap
 wakes; held a second, it offers GL's screen. While it runs, it answers GL's low-power monitor
 and web UI as `gl_screen` on ubus.
 
+## Its version
+
+`VERSION` at the top of this repository: a semantic version the app compares to offer an
+update, bumped by every pull request that changes the screen ([VERSIONS.md](../VERSIONS.md)).
+
 ## Running it
 
 - **On the router:** installed from GL-Link (Control → Router → Screen), which carries
