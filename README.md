@@ -14,8 +14,9 @@ every change goes through **gllinkd**, GL-Link's service on the router. The scre
 to the router's ubus, uci or GL's web API for router data, so the screen, the app and GL's web
 UI never disagree.
 
-> **Status:** built and tested against gllinkd in the screen lab, not yet checked on a real
-> Mudi 7's panel.
+**Made for the Mudi 7 (GL-E5800)**, its panel, touch screen and power key, and running on it.
+Other GL.iNet routers with a touchscreen haven't been checked, so the app offers the screen on
+the Mudi 7 alone.
 
 ## What's on it
 
