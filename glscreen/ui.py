@@ -5,6 +5,7 @@ from PIL import Image
 
 from . import draw as dr
 from . import theme as t
+from .words import tr
 
 
 def wrap(s, style, max_w, max_lines=None):
@@ -53,6 +54,7 @@ class Painter:
 
     def back(self, title, fn):
         """The back button of a pushed page, as iOS draws it: a chevron and the page before."""
+        title = tr(title)  # the page before's title, its English
         y = self.y + 10
         dr.icon(self.img, t.MARGIN + 4, y, "chevron-left", 16, t.BLUE)
         w = dr.text(self.img, (t.MARGIN + 14, y + 5), title, t.BODY, t.BLUE, max_w=150)
@@ -126,8 +128,10 @@ class Painter:
         dr.text(img, (x + 25, y + 19), tile.get("caption", ""), t.CAPTION, t.LABEL2, max_w=cap_w)
         if tile.get("tap"):
             dr.icon(img, x + w - 12, y + 15, tile.get("accessory", "chevron-right"), 11, t.LABEL3)
-        vw = dr.text(img, (x + 10, y + 41), tile.get("value", "—"), t.VALUE, t.LABEL,
-                     max_w=w - 20 - (12 if tile.get("dot") else 0))
+        value, value_w = tile.get("value", "—"), w - 20 - (12 if tile.get("dot") else 0)
+        # A size smaller before it's cut, as iOS shrinks a label: "15天11小时" fits.
+        style = t.VALUE if dr.width(value, t.VALUE) <= value_w else (15, t.VALUE[1])
+        vw = dr.text(img, (x + 10, y + 41), value, style, t.LABEL, max_w=value_w)
         if tile.get("dot"):
             dr.circle(img, x + 10 + vw + 7, y + 35, 3, tile["dot"])
         if tile.get("detail"):

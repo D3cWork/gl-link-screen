@@ -4,6 +4,7 @@ capitals and symbols, and the entry shown or hidden."""
 from .. import draw as dr
 from .. import theme as t
 from ..app import Page
+from ..words import tr
 
 LETTERS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
 SYMBOLS = ["1234567890", "-/:;()$&@_", ".,?!~#%*+="]
@@ -33,7 +34,7 @@ class Keyboard(Page):
         p.hit((x - GAP / 2, y - 3, x + w + GAP / 2, y + KEY_H + 3), fn, 5)
 
     def paint(self, p):
-        p.back("Cancel", self.app.pop)
+        p.back(tr("Cancel"), self.app.pop)
         dr.text(p.img, (t.MARGIN, p.y + 16), self.prompt, (13, "semibold"), max_w=t.W - 20)
         p.space(24)
         box = p.card(34)
@@ -61,7 +62,7 @@ class Keyboard(Page):
             y += KEY_H + 6
         ok = len(self.text) >= self.min_len
         self._button(p, 3, y, 44, "123" if not self.symbols else "ABC", self._symbols, dark=True)
-        self._button(p, 50, y, 120, "space", lambda: self._type(" "))
+        self._button(p, 50, y, 120, tr("space"), lambda: self._type(" "))
         dr.rrect(p.img, (173, y, t.W - 3, y + KEY_H), 5, t.BLUE if ok else t.FILL)
         dr.text(p.img, ((173 + t.W - 3) / 2, y + KEY_H / 2 + 1), self.action, (12, "semibold"),
                 t.LABEL if ok else t.LABEL3, anchor="mm")

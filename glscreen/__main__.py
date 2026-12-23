@@ -19,6 +19,7 @@ from .pages.messages import Messages, Thread, conversations
 from .pages.more import More
 from .pages.overview import Overview
 from .pages.router import Router
+from .words import tr
 
 TABS = [Overview, Cellular, Automations, Messages, More]
 
@@ -97,7 +98,7 @@ def preview(app, store, out):
     from .pages.wifi import Wifi
     app.tab = 4
     for n, page in (("11-wifi", Wifi(app)), ("12-vpn", Vpn(app)), ("13-alerts", Alerts(app)),
-                    ("15-keyboard", Keyboard(app, "Password for Cabin", "Join", None, True, 8))):
+                    ("15-keyboard", Keyboard(app, tr("Password for %@", "Cabin"), tr("Join"), None, True, 8))):
         app.stacks[4][1:] = [page]
         shot(n)
     rep = Repeater(app, back="More")
@@ -114,11 +115,11 @@ def preview(app, store, out):
     shot("16-lock")
     app.lock = None
     app.tab = 1
-    app.confirm("Use eSIM?", "Cellular data drops for a few seconds while the modem switches.",
-                "Switch", None)
+    app.confirm(tr("Use %@?", tr("eSIM")), tr("Cellular data drops for a few seconds while the modem switches."),
+                tr("Switch"), None)
     shot("9-alert")
     app.dialog = None
-    app.busy = {"label": "Switching SIM…", "start": time.monotonic() - 0.3}
+    app.busy = {"label": tr("Switching SIM…"), "start": time.monotonic() - 0.3}
     shot("10-busy")
 
 

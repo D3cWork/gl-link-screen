@@ -7,6 +7,7 @@ from urllib.parse import quote
 from .. import draw as dr
 from .. import theme as t
 from ..app import Page
+from ..words import tr
 
 # SF Symbols the extensions name, as Lucide's.
 SYMBOLS = {"paperplane.fill": "send", "arrow.triangle.branch": "split", "globe": "globe",
@@ -34,14 +35,26 @@ def shown(entity):
     v = entity.get("value")
     if v is None:
         return "—"
+    if entity.get("kind") == "choice":
+        return label(entity, v)
     unit = entity.get("unit")
     if unit == "B/s":
         return rate(v)
     if entity.get("kind") == "switch":
-        return "On" if v else "Off"
+        return tr("On") if v else tr("Off")
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     return f"{v} {unit}" if unit else str(v)
+
+
+def label(entity, option):
+    """A choice's option as it's shown: its label in the viewer's language (host API 2,
+    `option_labels`), else the option itself."""
+    labels = entity.get("option_labels") or []
+    options = entity.get("options") or []
+    if option in options and len(labels) == len(options):
+        return labels[options.index(option)]
+    return str(option)
 
 
 def extensions(store):
@@ -55,7 +68,8 @@ def find(store, ext_id):
 def set_entity(app, ext, entity, value):
     path = f"/v1/ext/{quote(ext['id'])}/entities/{quote(entity['id'], safe='/')}"
     app.act(f"{entity['name']}…", lambda: app.store.client.put(path, {"value": value}),
-            f"{entity['name']}: {value if not isinstance(value, bool) else ('On' if value else 'Off')}",
+            tr("%@: %@", entity['name'], (tr("On") if value else tr("Off")) if isinstance(value, bool)
+               else label(entity, value)),
             refresh=("ext",))
 
 
@@ -99,13 +113,13 @@ class Extension(Page):
         p.back(self.back_title, self.app.pop)
         ext = find(self.store, self.ext_id)
         if not ext:
-            p.large_title("Extension")
-            p.note("It isn't on the router any more.")
+            p.large_title(tr("Extension"))
+            p.note(tr("It isn't on the router any more."))
             return
         p.large_title(ext.get("name") or ext["id"], detail=ext.get("status"))
         if ext.get("state") != "running":
-            p.note({"stopped": "Starting again…", "crashed": "It kept quitting. Turn it off and on in GL-Link.",
-                    "off": "It's turned off. Turn it on in GL-Link."}.get(ext.get("state"), ""), t.ORANGE)
+            p.note({"stopped": tr("Starting again…"), "crashed": tr("It kept quitting. Turn it off and on in GL-Link."),
+                    "off": tr("It's turned off. Turn it on in GL-Link.")}.get(ext.get("state"), ""), t.ORANGE)
             return
         # Its everyday controls only: sectioned ones (its settings) are for the apps.
         ents = [e for e in ext.get("entities") or [] if not e.get("section")]
@@ -115,12 +129,12 @@ class Extension(Page):
         if controls:
             p.group([self._row(ext, e) for e in controls])
         if readings:
-            p.section("Now")
+            p.section(tr("Now"))
             p.group([{"icon": icon_of(e.get("symbol"), "activity"), "icon_tint": t.LABEL2,
                       "label": e["name"], "value": shown(e) if e.get("available", True) else "—"}
                      for e in readings])
         if buttons:
-            p.section("Actions")
+            p.section(tr("Actions"))
             p.group([{"icon": icon_of(e.get("symbol"), "circle-dot"), "icon_tint": t.BLUE,
                       "label": e["name"], "tint": t.BLUE if e.get("available", True) else t.LABEL3,
                       "chevron": False,
@@ -135,7 +149,7 @@ class Extension(Page):
             on = bool(e.get("value"))
             row.update(switch=on, on_switch=lambda: self._switch(ext, e, not on))
         elif e["kind"] == "text":
-            row.update(value=e.get("value") or "Not Set",
+            row.update(value=e.get("value") or tr("Not Set"),
                        tap=(lambda: self._type(ext, e)) if live else None)
         else:
             row.update(value=shown(e), tap=(lambda: self.app.push(Choice(self.app, ext["id"], e["id"]))) if live else None)
@@ -149,11 +163,11 @@ class Extension(Page):
         def done(text):
             self.app.pop()
             set_entity(self.app, ext, e, text.strip())
-        self.app.push(Keyboard(self.app, e["name"], "Save", done, secret=False, min_len=1))
+        self.app.push(Keyboard(self.app, e["name"], tr("Save"), done, secret=False, min_len=1))
 
     def _switch(self, ext, e, on):
         if not on and e.get("confirm"):
-            self.app.confirm(f"Turn Off {e['name']}?", e["confirm"], "Turn Off",
+            self.app.confirm(tr("Turn Off %@?", e['name']), e["confirm"], tr("Turn Off"),
                              lambda: set_entity(self.app, ext, e, False), destructive=True)
         else:
             set_entity(self.app, ext, e, on)
@@ -177,12 +191,12 @@ class Choice(Page):
     def paint(self, p):
         ext = find(self.store, self.ext_id) or {}
         e = next((x for x in ext.get("entities") or [] if x["id"] == self.entity_id), None)
-        p.back(ext.get("name", "Back"), self.app.pop)
+        p.back(ext.get("name", tr("Back")), self.app.pop)
         if not e:
-            p.large_title("Gone")
+            p.large_title(tr("Gone"))
             return
         p.large_title(e["name"])
-        p.group([{"label": o, "check": o == e.get("value"), "chevron": False,
+        p.group([{"label": label(e, o), "check": o == e.get("value"), "chevron": False,
                   "tap": None if o == e.get("value") else (lambda o=o: self._pick(ext, e, o))}
                  for o in e.get("options") or []])
 

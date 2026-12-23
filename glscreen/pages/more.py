@@ -3,69 +3,69 @@ restarting it."""
 
 from .. import theme as t
 from ..app import Page
+from ..words import n_, tr
 from .alerts import alerts_of
-from .common import health_of
+from .common import health_of, health_word
 
 
 def use_gl_screen(app):
     """Hands the panel to GL's screen, through gllinkd (`PUT /v1/system/screen`)."""
-    app.confirm("Use GL's Screen?",
-                "GL-Link's screen stops. Switch back from GL-Link on your iPhone or Mac.",
-                "Use GL's", lambda: app.act(
-                    "Switching…", lambda: app.store.client.put("/v1/system/screen", {"ui": "gl"}),
-                    "GL's screen is starting"))
+    app.confirm(tr("Use GL's Screen?"),
+                tr("GL-Link's screen stops. Switch back from GL-Link on your iPhone or Mac."),
+                tr("Use GL's"), lambda: app.act(
+                    tr("Switching…"), lambda: app.store.client.put("/v1/system/screen", {"ui": "gl"}),
+                    tr("GL's screen is starting")))
 
 
 class More(Page):
-    title = "More"
+    title = n_("More")
     tab_icon = "ellipsis"
     sources = ("settings", "wifi", "vpn", "alerts", "ext", "health")
 
     def paint(self, p):
-        p.large_title("More")
+        p.large_title(tr("More"))
         wifi = self.store.get("wifi") or {}
         on = sum(1 for n in wifi.get("networks") or [] if n.get("enabled"))
         up = wifi.get("uplink")
         client = (self.store.get("vpn") or {}).get("client") or {}
-        vpn_state = {"connected": "On", "connecting": "Connecting"}.get(client.get("state"), "Off")
+        vpn_state = {"connected": tr("On"), "connecting": tr("Connecting")}.get(client.get("state"), tr("Off"))
         alerts = alerts_of(self.store)
-        p.section("Network")
+        p.section(tr("Network"))
         p.group([
-            {"icon": "wifi", "icon_tint": t.BLUE, "label": "Wi-Fi",
-             "value": f"{on} on" if wifi else None, "tap": self._open("wifi")},
-            {"icon": "radio-receiver", "icon_tint": t.GREEN, "label": "Wi-Fi Repeater",
-             "value": up.get("ssid") if up else "Off", "tap": self._open("repeater")},
-            {"icon": "shield", "icon_tint": t.INDIGO, "label": "VPN", "value": vpn_state,
+            {"icon": "wifi", "icon_tint": t.BLUE, "label": tr("Wi-Fi"),
+             "value": tr("%lld on", on) if wifi else None, "tap": self._open("wifi")},
+            {"icon": "radio-receiver", "icon_tint": t.GREEN, "label": tr("Wi-Fi Repeater"),
+             "value": up.get("ssid") if up else tr("Off"), "tap": self._open("repeater")},
+            {"icon": "shield", "icon_tint": t.INDIGO, "label": tr("VPN"), "value": vpn_state,
              "tap": self._open("vpn")},
-            {"icon": "bell", "icon_tint": t.RED, "label": "Alerts",
+            {"icon": "bell", "icon_tint": t.RED, "label": tr("Alerts"),
              "value": str(len(alerts)) if alerts else None, "tap": self._open("alerts")},
         ])
         from .extensions import Extension, extensions, icon_of
         exts = extensions(self.store)
         if exts:
-            p.section("Extensions")
+            p.section(tr("Extensions"))
             p.group([{"icon": icon_of(x.get("symbol")), "icon_tint": t.TEAL, "label": x.get("name"),
-                      "value": {"running": None, "off": "Off", "crashed": "Stopped"}.get(x.get("state"), "…"),
+                      "value": {"running": None, "off": tr("Off"), "crashed": tr("Stopped")}.get(x.get("state"), "…"),
                       "detail": x.get("status"),
                       "tap": lambda i=x["id"]: self.app.push(Extension(self.app, i))} for x in exts])
-        p.section("This Screen")
+        p.section(tr("This Screen"))
         p.group([
-            {"icon": "monitor-smartphone", "icon_tint": t.BLUE, "label": "Use GL's Screen",
+            {"icon": "monitor-smartphone", "icon_tint": t.BLUE, "label": tr("Use GL's Screen"),
              "tap": lambda: use_gl_screen(self.app)},
         ])
-        p.note("Brightness, the timeout and the passcode are GL's screen settings, in GL's web "
-               "admin panel.")
-        p.section("Router")
+        p.note(tr("Brightness, the timeout and the passcode are GL's screen settings, in GL's web admin panel."))
+        p.section(tr("Router"))
         level, _ = health_of(self.store)
         p.group([
-            {"icon": "router", "icon_tint": t.BLUE, "label": "Health",
-             "value": level.title() if level else None, "tap": self._open("router")},
-            {"icon": "rotate-ccw", "icon_tint": t.ORANGE, "label": "Restart", "chevron": False,
+            {"icon": "router", "icon_tint": t.BLUE, "label": tr("Health"),
+             "value": health_word(level) if level else None, "tap": self._open("router")},
+            {"icon": "rotate-ccw", "icon_tint": t.ORANGE, "label": tr("Restart"), "chevron": False,
              "tap": self._restart},
         ])
         fw = ((self.store.get("settings") or {}).get("firmware") or {}).get("version")
         if fw:
-            p.note(f"Firmware {fw}. Everything else is in GL-Link on your iPhone or Mac.")
+            p.note(tr("Firmware %@. Everything else is in GL-Link on your iPhone or Mac.", fw))
 
     def _open(self, which):
         def go():
@@ -88,7 +88,7 @@ class More(Page):
 
     def _restart(self):
         self.app.confirm(
-            "Restart the Router?",
-            "Everything connected loses internet for about a minute.", "Restart",
-            lambda: self.app.act("Restarting…", lambda: self.store.client.post("/v1/system/reboot"),
-                                 "Restarting: back in about a minute"), destructive=True)
+            tr("Restart the Router?"),
+            tr("Everything connected loses internet for about a minute."), tr("Restart"),
+            lambda: self.app.act(tr("Restarting…"), lambda: self.store.client.post("/v1/system/reboot"),
+                                 tr("Restarting: back in about a minute")), destructive=True)

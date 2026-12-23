@@ -17,6 +17,26 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import words
+from .words import tr
+
+
+def _headers():
+    """Who's asking: its language, and that it words refusals' `words` (gllinkd 0.58.0)."""
+    return {"X-GLLink-Lang": words.current(), "X-GLLink-Words": "1"}
+
+
+def _refusal(raw, status):
+    """gllinkd's no, in the screen's language where it sent words for it."""
+    try:
+        body = json.loads(raw)
+        message = words.say(body.get("words"), body.get("message"))
+    except Exception:
+        message = None
+    if not message and status == 503:
+        message = tr("GL-Link is still reading the router. Try again in a moment.")
+    return ApiError(message or tr("GL-Link said no (%lld).", status), status)
+
 
 class ApiError(Exception):
     """A no from gllinkd (its `message` is meant to be shown), or no answer."""
@@ -43,6 +63,8 @@ class Client:
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(self.base + path, data=data, method=method)
         req.add_header("Authorization", f"Bearer {self.token}")
+        for k, v in _headers().items():
+            req.add_header(k, v)
         if data is not None:
             req.add_header("Content-Type", "application/json")
         try:
@@ -50,15 +72,9 @@ class Client:
                 raw = r.read()
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as e:
-            try:
-                message = json.loads(e.read()).get("message")
-            except Exception:
-                message = None
-            if not message and e.code == 503:
-                message = "GL-Link is still reading the router. Try again in a moment."
-            raise ApiError(message or f"GL-Link said no ({e.code}).", e.code) from None
+            raise _refusal(e.read(), e.code) from None
         except (urllib.error.URLError, OSError, TimeoutError) as e:
-            raise ApiError("GL-Link isn't answering.") from e
+            raise ApiError(tr("GL-Link isn't answering.")) from e
 
     def get(self, path):
         """A read over one kept-alive connection: a TLS handshake costs the router's CPU far
@@ -74,17 +90,12 @@ class Client:
                                 u.hostname, u.port or 443, timeout=self.timeout, context=self.ctx)
                         else:
                             self._conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=self.timeout)
-                    self._conn.request("GET", path, headers={"Authorization": f"Bearer {self.token}"})
+                    self._conn.request("GET", path, headers={"Authorization": f"Bearer {self.token}",
+                                                             **_headers()})
                     r = self._conn.getresponse()
                     raw = r.read()
                     if r.status >= 400:
-                        try:
-                            message = json.loads(raw).get("message")
-                        except Exception:
-                            message = None
-                        if not message and r.status == 503:
-                            message = "GL-Link is still reading the router. Try again in a moment."
-                        raise ApiError(message or f"GL-Link said no ({r.status}).", r.status)
+                        raise _refusal(raw, r.status)
                     return json.loads(raw) if raw else None
                 except ApiError:
                     raise
@@ -96,7 +107,7 @@ class Client:
                         pass
                     self._conn = None
                     if attempt == 2:
-                        raise ApiError("GL-Link isn't answering.") from e
+                        raise ApiError(tr("GL-Link isn't answering.")) from e
 
     def post(self, path, body=None):
         return self.call("POST", path, body if body is not None else {})
@@ -123,7 +134,9 @@ class Events:
         sock.sendall((f"GET /v1/events HTTP/1.1\r\nHost: {self.host}:{self.port}\r\n"
                       "Upgrade: websocket\r\nConnection: Upgrade\r\n"
                       f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
-                      f"Authorization: Bearer {self.client.token}\r\n\r\n").encode())
+                      f"Authorization: Bearer {self.client.token}\r\n"
+                      # Extensions' words come in this language; a new one reconnects.
+                      f"X-GLLink-Lang: {words.current()}\r\n\r\n").encode())
         head = b""
         while b"\r\n\r\n" not in head:
             chunk = sock.recv(1024)
@@ -233,8 +246,31 @@ class Store:
         # What's polled: the visible page's sources and the status bar's. None: everything.
         self.wanted = None
         self.events = Events(client)
+        # The screen's own words at once; gllinkd's as soon as it answers.
+        words.use(words.gl_language())
+        threading.Thread(target=self._language, name="language", daemon=True).start()
         threading.Thread(target=self._run, name="store", daemon=True).start()
         threading.Thread(target=self._listen, name="events", daemon=True).start()
+
+    def _language(self):
+        """Follows GL's web UI language: gllinkd's words for it, and, when it changes, every
+        source read again in it (extensions answer in the language asked for)."""
+        have_router = False
+        while True:
+            lang = words.gl_language()
+            changed = lang != words.current()
+            if changed or not have_router:
+                words.use(lang, self.client)
+                have_router = words.has_router_words() or lang == "en"
+                if changed:
+                    print(f"language: {lang}", flush=True)
+                    self.events.close()  # reconnects, asking in the new language
+                    self.refresh()
+                with self.lock:
+                    self.version += 1
+                if self.on_change:
+                    self.on_change()
+            time.sleep(30 if have_router else 10)
 
     def _listen(self):
         backoff = 2

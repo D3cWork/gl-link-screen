@@ -5,6 +5,7 @@ from .. import fmt
 from .. import theme as t
 from ..app import Page
 from ..ui import wrap
+from ..words import n_, tr
 
 
 def conversations(sms):
@@ -19,21 +20,21 @@ def conversations(sms):
 
 
 class Messages(Page):
-    title = "Messages"
+    title = n_("Messages")
     tab_icon = "message-square"
     sources = ("sms",)
 
     def paint(self, p):
         convs = conversations(self.store.get("sms"))
         unread = sum(c["unread"] for c in convs)
-        p.large_title("Messages", detail=f"{unread} unread" if unread else None)
+        p.large_title(tr("Messages"), detail=tr("%lld unread", unread) if unread else None)
         if self.store.get("sms") is None:
-            p.note("Loading…")
+            p.note(tr("Loading…"))
             return
         if not convs:
             p.space(30)
             dr.icon(p.img, t.W / 2, p.y + 14, "message-square", 28, t.LABEL3)
-            dr.text(p.img, (t.W / 2, p.y + 48), "No Messages", t.TITLE, t.LABEL2, anchor="ms")
+            dr.text(p.img, (t.W / 2, p.y + 48), tr("No Messages"), t.TITLE, t.LABEL2, anchor="ms")
             p.space(60)
             return
         box = p.card(52 * len(convs))
@@ -79,10 +80,11 @@ class Thread(Page):
             threading.Thread(target=mark, daemon=True).start()
 
     def paint(self, p):
-        p.back("Messages", self.app.pop)
+        p.back(tr("Messages"), self.app.pop)
         msgs = sorted((m for m in self.store.get("sms") or [] if m.get("peer") == self.peer),
                       key=lambda m: m.get("ts", 0))
-        p.large_title(self.peer or "Unknown", detail=fmt.SLOT_LABEL.get((msgs[-1] if msgs else {}).get("slot"), ""))
+        slot = (msgs[-1] if msgs else {}).get("slot")
+        p.large_title(self.peer or tr("Unknown"), detail=fmt.slot_label(slot) if slot else "")
         max_w = t.W - 2 * t.MARGIN - 50
         for m in msgs:
             lines = wrap(m.get("body") or "", t.BODY_REGULAR, max_w - 20)

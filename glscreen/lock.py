@@ -7,7 +7,9 @@ import time
 from PIL import Image
 
 from . import draw as dr
+from . import fmt
 from . import theme as t
+from .words import tr
 
 KEYS = [("1", 60, 150), ("2", 120, 150), ("3", 180, 150),
         ("4", 60, 196), ("5", 120, 196), ("6", 180, 196),
@@ -59,14 +61,14 @@ class Lock:
         now = time.monotonic()
         img.paste(t.BG, (0, 0, t.W, t.H))
         dr.text(img, (t.W / 2, 62), time.strftime("%H:%M"), (44, "bold"), anchor="ms")
-        dr.text(img, (t.W / 2, 82), time.strftime("%A %-d %B"), (12, "semibold"), t.LABEL2, anchor="ms")
+        dr.text(img, (t.W / 2, 82), fmt.long_date(time.localtime()), (12, "semibold"), t.LABEL2, anchor="ms")
         waiting = now < self.wait_until
         if waiting:
-            caption, tint = f"Try again in {math.ceil(self.wait_until - now)}s", t.RED
+            caption, tint = tr("Try again in %llds", math.ceil(self.wait_until - now)), t.RED
         elif self.shake_at and now - self.shake_at < 1.2:
-            caption, tint = "Wrong Passcode", t.RED
+            caption, tint = tr("Wrong Passcode"), t.RED
         else:
-            caption, tint = "Enter Passcode", t.LABEL
+            caption, tint = tr("Enter Passcode"), t.LABEL
         dr.text(img, (t.W / 2, 106), caption, t.CAPTION, tint, anchor="ms")
         shake = 0
         if self.shake_at is not None and now - self.shake_at < 0.5:

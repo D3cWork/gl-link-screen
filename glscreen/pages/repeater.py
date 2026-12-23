@@ -6,6 +6,7 @@ import threading
 from .. import draw as dr
 from .. import theme as t
 from ..app import Page
+from ..words import n_, tr
 
 
 def strength(dbm):
@@ -15,7 +16,7 @@ def strength(dbm):
 
 
 class Repeater(Page):
-    title = "Wi-Fi Repeater"
+    title = n_("Wi-Fi Repeater")
 
     def __init__(self, app, back="Internet"):
         super().__init__(app)
@@ -46,7 +47,7 @@ class Repeater(Page):
 
     def paint(self, p):
         p.back(self.back_title, self.app.pop)
-        p.large_title("Wi-Fi Repeater", detail="Scanning…" if self.scanning else None)
+        p.large_title(tr("Wi-Fi Repeater"), detail=tr("Scanning…") if self.scanning else None)
         if self.error:
             p.note(self.error, t.ORANGE)
         r = self.result or {}
@@ -56,7 +57,7 @@ class Repeater(Page):
             if not n.get("ssid") or n["ssid"] in seen:
                 continue
             seen.add(n["ssid"])
-            pills = [("Joined", t.GREEN)] if n.get("connected") else ([("Saved", t.LABEL2)] if n.get("saved") else [])
+            pills = [(tr("Joined"), t.GREEN)] if n.get("connected") else ([(tr("Saved"), t.LABEL2)] if n.get("saved") else [])
             rows.append({"label": n["ssid"], "pills": pills,
                          "icon": "lock" if n.get("secured") else "wifi",
                          "icon_tint": t.LABEL2,
@@ -64,11 +65,11 @@ class Repeater(Page):
                          "tap": None if n.get("connected") else (lambda n=n: self._join(n)),
                          "chevron": False})
         if rows:
-            p.section("Networks Nearby")
+            p.section(tr("Networks Nearby"))
             p.group(rows[:30])
         elif not self.scanning and self.result is not None:
-            p.note("No networks found.")
-        p.button("Scan Again", self.scan)
+            p.note(tr("No networks found."))
+        p.button(tr("Scan Again"), self.scan)
 
     def _join(self, n):
         ssid = n["ssid"]
@@ -77,14 +78,14 @@ class Repeater(Page):
             body = {"ssid": ssid, "bssid": n.get("bssid"), "remember": True}
             if password:
                 body["password"] = password
-            self.app.act(f"Joining {ssid}…",
+            self.app.act(tr("Joining %@…", ssid),
                          lambda: self.store.client.call("POST", "/v1/wan/repeater/connect", body, timeout=60),
-                         f"Joined {ssid}", refresh=("wan", "wifi"))
+                         tr("Joined %@", ssid), refresh=("wan", "wifi"))
 
         if n.get("secured") and not n.get("saved"):
             from .keyboard import Keyboard
-            self.app.push(Keyboard(self.app, f"Password for {ssid}", "Join",
+            self.app.push(Keyboard(self.app, tr("Password for %@", ssid), tr("Join"),
                                    lambda pw: (self.app.pop(), connect(pw)), secret=True, min_len=8))
         else:
-            self.app.confirm(f"Join {ssid}?", "The router's internet moves to this network.",
-                             "Join", connect)
+            self.app.confirm(tr("Join %@?", ssid), tr("The router's internet moves to this network."),
+                             tr("Join"), connect)
