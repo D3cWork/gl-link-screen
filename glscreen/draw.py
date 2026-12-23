@@ -57,9 +57,11 @@ def _disc(size):
 
 
 def circle(img, cx, cy, r, fill):
-    """An antialiased filled circle (its mask made once per size)."""
+    """An antialiased filled circle (its mask made once per size). Its corner is rounded half
+    up, never Python's half to even: circles drawn over each other on one centre stay
+    concentric (a ring, as the passcode's empty dots, is two)."""
     size = max(1, round(r * 2))
-    x, y = round(cx - size / 2), round(cy - size / 2)
+    x, y = math.floor(cx - size / 2 + 0.5), math.floor(cy - size / 2 + 0.5)
     img.paste(fill, (x, y, x + size, y + size), _disc(size))
 
 
