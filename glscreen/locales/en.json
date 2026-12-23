@@ -1,0 +1,6 @@
+{
+  "%lld bytes": {
+    "one": "%lld byte",
+    "other": "%lld bytes"
+  }
+}

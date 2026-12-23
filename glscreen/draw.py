@@ -76,7 +76,8 @@ def clean(s):
             continue
         else:
             out.append(ch)
-    return " ".join("".join(out).split())
+    # GL's CJK face has no "⋯" (Traditional Chinese's ellipsis): its "…" instead.
+    return " ".join("".join(out).split()).replace("⋯", "…")
 
 
 def _is_cjk(s):

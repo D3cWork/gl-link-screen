@@ -17,7 +17,9 @@ from PIL import Image, ImageDraw
 from . import draw as dr
 from . import fmt
 from . import theme as t
+from . import words
 from .ui import Painter, wrap
+from .words import tr
 
 VIEW_H = t.CONTENT_BOTTOM - t.CONTENT_TOP
 JITTER = 8           # px a finger may wander and still tap
@@ -66,7 +68,7 @@ class Page:
         if sig is None:
             versions = self.store.versions
             sig = tuple(versions.get(k, 0) for k in self.sources)
-        key = (sig, self.version, self.app.minute, self.store.offline)
+        key = (sig, self.version, self.app.minute, self.store.offline, words.generation())
         if key != self._key:
             p = Painter()
             try:
@@ -75,8 +77,8 @@ class Page:
                 # One page failing mustn't take the screen down: say so on the page.
                 traceback.print_exc()
                 p = Painter()
-                p.large_title(self.title or "Page")
-                p.note("This page couldn't be drawn. The log has why.", t.ORANGE)
+                p.large_title(tr(self.title) if self.title else tr("Page"))
+                p.note(tr("This page couldn't be drawn. The log has why."), t.ORANGE)
             self._layer = p.finish(VIEW_H)
             self._key = key
         return self._layer
@@ -283,18 +285,18 @@ class App:
 
     def confirm(self, title, message, action, fn, destructive=False):
         self.dialog = {"title": title, "message": message,
-                       "buttons": [("Cancel", t.BLUE, None),
+                       "buttons": [(tr("Cancel"), t.BLUE, None),
                                    (action, t.RED if destructive else t.BLUE, fn)]}
         self.dirty = True
 
     def choose(self, title, options):
         """A choice, as a menu: [(label, checked, fn)], one under another, then Cancel."""
         self.dialog = {"title": title, "message": "", "choices": options,
-                       "buttons": [("Cancel", t.BLUE, None)]}
+                       "buttons": [(tr("Cancel"), t.BLUE, None)]}
         self.dirty = True
 
     def alert(self, title, message):
-        self.dialog = {"title": title, "message": message, "buttons": [("OK", t.BLUE, None)]}
+        self.dialog = {"title": title, "message": message, "buttons": [(tr("OK"), t.BLUE, None)]}
         self.dirty = True
 
     def act(self, label, fn, done=None, refresh=()):
@@ -302,9 +304,9 @@ class App:
         def run():
             try:
                 fn()
-                self.say(done or "Done", t.GREEN)
+                self.say(done or tr("Done"), t.GREEN)
             except Exception as e:
-                self.say(str(e) or "That didn't work.", t.RED, 4)
+                self.say(str(e) or tr("That didn't work."), t.RED, 4)
             finally:
                 self.busy = None
                 self.store.refresh(*refresh)
@@ -493,7 +495,7 @@ class App:
             # Something needs attention: light the screen and say what.
             self.alerts_seen = len(alerts)
             self.wake()
-            self.say(alerts[-1].get("title", "Alert"), t.ORANGE, 5)
+            self.say(words.words_of(alerts[-1], "title") or tr("Alert"), t.ORANGE, 5)
         s = self.settings
         if s and not s.always_on and not self.asleep and not self.busy \
                 and now - self.last_touch > s.timeout:
@@ -558,7 +560,7 @@ class App:
         img.paste(self._status_bar_image(), (0, 0))
         img.paste(self._tab_bar_image(), (0, t.CONTENT_BOTTOM))
         if self.store.offline and not self.dialog:
-            self._banner(img, "GL-Link isn't answering", t.ORANGE)
+            self._banner(img, tr("GL-Link isn't answering"), t.ORANGE)
         if self.quick_k > 0:
             self._dim_all(img, 0.6 * self.quick_k)
             img.paste(self.quick.paint(self.brightness), (0, round(-(1 - self.quick_k) * t.H)))

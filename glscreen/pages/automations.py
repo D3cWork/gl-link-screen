@@ -8,21 +8,21 @@ from urllib.parse import quote
 from .. import fmt
 from .. import theme as t
 from ..app import Page
+from ..words import n_, tr
 
-DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-UPLINK = {**fmt.UPLINK, "ethernet2": "Ethernet 2"}
+UPLINK = {**fmt.UPLINK, "ethernet2": n_("Ethernet 2")}
 PAUSE_REASON = {
-    "wifi_changed": "Wi-Fi was changed elsewhere",
-    "environment_changed": "the Wi-Fi environment was changed elsewhere",
-    "tx_power_changed": "the transmit power was changed elsewhere",
-    "standby_changed": "Auto System Standby was changed elsewhere",
-    "vpn_changed": "the VPN was switched elsewhere",
-    "sim_changed": "the SIM was changed elsewhere",
-    "leds_changed": "the lights were switched elsewhere",
-    "adguard_changed": "AdGuard Home was switched elsewhere",
-    "uplink_lost": "the router lost the network that started it",
+    "wifi_changed": n_("Wi-Fi was changed elsewhere"),
+    "environment_changed": n_("the Wi-Fi environment was changed elsewhere"),
+    "tx_power_changed": n_("the transmit power was changed elsewhere"),
+    "standby_changed": n_("Auto System Standby was changed elsewhere"),
+    "vpn_changed": n_("the VPN was switched elsewhere"),
+    "sim_changed": n_("the SIM was changed elsewhere"),
+    "leds_changed": n_("the lights were switched elsewhere"),
+    "adguard_changed": n_("AdGuard Home was switched elsewhere"),
+    "uplink_lost": n_("the router lost the network that started it"),
 }
-TX = {"low": "Low", "medium": "Medium", "high": "High", "max": "Max"}
+TX = {"low": n_("Low"), "medium": n_("Medium"), "high": n_("High"), "max": n_("Max")}
 
 
 def automations(store):
@@ -42,67 +42,71 @@ def hhmm(minutes):
 def days_text(days):
     d = sorted(set(days or []))
     if not d or len(d) == 7:
-        return "Every day"
+        return tr("Every day")
     if d == [1, 2, 3, 4, 5]:
-        return "Weekdays"
+        return tr("Weekdays")
     if d == [6, 7]:
-        return "Weekends"
-    return " ".join(DAYS[i - 1] for i in d if 1 <= i <= 7)
+        return tr("Weekends")
+    return " ".join(fmt.short_day(i - 1) for i in d if 1 <= i <= 7)
 
 
 def names(items, most=2):
     items = [i for i in items if i]
-    if len(items) <= most:
-        return " or ".join(items)
-    return f"{', '.join(items[:most])} +{len(items) - most}"
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return tr("%@ or %@", items[0], items[1])
+    if not items:
+        return ""
+    return tr("%@ +%lld", fmt.join(items[:most]), len(items) - most)
 
 
 def when(ts):
     """A time to come or just gone, as the app says it: "18:30", "Tue 08:00", "3 Jan"."""
     lt, now = time.localtime(ts), time.localtime()
     if lt.tm_yday == now.tm_yday and lt.tm_year == now.tm_year:
-        return time.strftime("%H:%M", lt)
+        return fmt.clock(lt)
     if abs(ts - time.time()) < 6 * 86400:
-        return time.strftime("%a %H:%M", lt)
-    return time.strftime("%-d %b", lt)
+        return f"{fmt.weekday(lt)} {fmt.clock(lt)}"
+    return fmt.day_month(lt)
 
 
-def trigger(tr):
+def trigger(trig):
     """(icon, what starts it) for an event or an "only if"."""
-    kind = (tr or {}).get("type")
+    kind = (trig or {}).get("type")
     if kind == "wifi":
-        nets = names(tr.get("networks") or [])
-        return ("wifi-off", f"Away from {nets}") if tr.get("away") else ("wifi", f"On {nets}")
+        nets = names(trig.get("networks") or [])
+        return ("wifi-off", tr("Away from %@", nets)) if trig.get("away") else ("wifi", tr("On %@", nets))
     if kind == "time":
-        days = days_text(tr.get("days"))
-        if tr.get("end") is None:
-            return "clock", f"At {hhmm(tr.get('start', 0))} · {days}"
-        return "clock", f"{hhmm(tr.get('start', 0))}–{hhmm(tr['end'])} · {days}"
+        days = days_text(trig.get("days"))
+        if trig.get("end") is None:
+            return "clock", tr("At %@ · %@", hhmm(trig.get("start", 0)), days)
+        return "clock", f"{hhmm(trig.get('start', 0))}–{hhmm(trig['end'])} · {days}"
     if kind == "location":
-        place = tr.get("place") or "a place"
-        return "map-pin", (f"Away from {place}" if tr.get("away") else f"At {place}")
+        place = trig.get("place") or tr("a place")
+        return "map-pin", (tr("Away from %@", place) if trig.get("away") else tr("At %@", place))
     if kind == "battery":
-        return "battery-low", f"Battery at {tr.get('below')}% or less"
+        return "battery-low", tr("Battery at %lld%% or less", trig.get("below") or 0)
     if kind == "power":
-        return ("plug", "Plugged in") if tr.get("plugged_in") else ("unplug", "On battery")
+        return ("plug", tr("Plugged in")) if trig.get("plugged_in") else ("unplug", tr("On battery"))
     if kind == "internet_down":
-        return "globe", f"No internet for {tr.get('minutes')} min"
+        return "globe", tr("No internet for %lld min", trig.get("minutes") or 0)
     if kind == "uplink":
-        kinds = tr.get("kinds") or []
+        kinds = trig.get("kinds") or []
         icon = fmt.UPLINK_ICON.get(kinds[0], "globe") if len(kinds) == 1 else "globe"
-        return icon, "Internet through " + names([UPLINK.get(k, k) for k in kinds])
+        return icon, tr("Internet through %@", names([tr(UPLINK[k]) if k in UPLINK else k for k in kinds]))
     if kind == "devices":
-        devs = names([d.get("name") or d.get("mac") for d in tr.get("devices") or []])
-        if tr.get("present"):
-            return "users", f"{devs} connected" if devs else "A device connects"
-        mins = tr.get("minutes") or 0
-        who = f"{devs} gone" if devs else "No devices"
-        return "user-x", f"{who} for {mins} min" if mins else who
-    return "zap", "An event this screen doesn't know"
+        devs = names([d.get("name") or d.get("mac") for d in trig.get("devices") or []])
+        if trig.get("present"):
+            return "users", tr("%@ connected", devs) if devs else tr("A device connects")
+        mins = trig.get("minutes") or 0
+        who = tr("%@ gone", devs) if devs else tr("No devices")
+        return "user-x", tr("%@ for %lld min", who, mins) if mins else who
+    return "zap", tr("An event this screen doesn't know")
 
 
 def on_off(on):
-    return "On" if on else "Off"
+    return tr("On") if on else tr("Off")
 
 
 def action(a):
@@ -117,35 +121,38 @@ def _action(a):
     kind = (a or {}).get("type")
     on = a.get("on")
     if kind == "wifi_off":
-        return "wifi-off", "Wi-Fi Off"
+        return "wifi-off", tr("Wi-Fi Off")
     if kind == "wifi_on":
-        return "wifi", "Wi-Fi On"
+        return "wifi", tr("Wi-Fi On")
     if kind == "guest_wifi":
-        return "users", f"Guest Wi-Fi {on_off(on)}"
+        return "users", tr("Guest Wi-Fi On") if on else tr("Guest Wi-Fi Off")
     if kind == "wifi_environment":
         mode = a.get("mode")
-        return ("trees" if mode == "outdoor" else "house"), f"Wi-Fi {str(mode).title()}"
+        text = {"outdoor": tr("Wi-Fi Outdoor"), "indoor": tr("Wi-Fi Indoor")}.get(mode, f"Wi-Fi {mode}")
+        return ("trees" if mode == "outdoor" else "house"), text
     if kind == "wifi_tx_power":
         lv = a.get("levels") or {}
-        parts = [f"{band} {TX.get(lv[k], lv[k])}" for k, band in
+        parts = [f"{band} {tr(TX[lv[k]]) if lv[k] in TX else lv[k]}" for k, band in
                  (("2g", "2.4 GHz"), ("5g", "5 GHz"), ("6g", "6 GHz")) if lv.get(k)]
-        return "signal", ("Transmit Power", " · ".join(parts))
+        return "signal", (tr("Transmit Power"), " · ".join(parts))
     if kind == "auto_standby":
-        return "moon", f"Auto Standby {on_off(on)}"
+        return "moon", tr("Auto Standby On") if on else tr("Auto Standby Off")
     if kind == "vpn":
-        return ("shield" if on else "shield-off"), f"{a.get('name') or 'VPN'} {on_off(on)}"
+        name = a.get("name") or "VPN"
+        return ("shield" if on else "shield-off"), tr("%@ On", name) if on else tr("%@ Off", name)
     if kind == "sim":
         pref = a.get("preference")
-        return "card-sim", {"slot1": "Use SIM 1", "slot2": "Use SIM 2"}.get(pref, "Choose the SIM Itself")
+        slot = {"slot1": "sim1", "slot2": "sim2"}.get(pref)
+        return "card-sim", tr("Use %@", fmt.slot_label(slot)) if slot else tr("Choose the SIM Itself")
     if kind == "leds":
-        return ("lightbulb" if on else "lightbulb-off"), f"Lights {on_off(on)}"
+        return ("lightbulb" if on else "lightbulb-off"), tr("Lights On") if on else tr("Lights Off")
     if kind == "adguard":
-        return "shield-check", f"AdGuard Home {on_off(on)}"
+        return "shield-check", tr("AdGuard Home On") if on else tr("AdGuard Home Off")
     if kind == "notify":
-        return "bell-ring", ("Notify", a.get("message") or None)
+        return "bell-ring", (tr("Notify"), a.get("message") or None)
     if kind == "restart":
-        return "rotate-ccw", "Restart the Router"
-    return "puzzle", "An action this screen doesn't know"
+        return "rotate-ccw", tr("Restart the Router")
+    return "puzzle", tr("An action this screen doesn't know")
 
 
 def state(a):
@@ -154,16 +161,16 @@ def state(a):
     if paused:
         until = paused.get("until")
         why = PAUSE_REASON.get(paused.get("reason"))
-        line = f"Paused until {when(until)}" if until else "Paused"
-        return "paused", (f"{line}: {why}" if why else line), t.ORANGE
+        line = tr("Paused until %@", when(until)) if until else tr("Paused")
+        return "paused", (tr("%@: %@", line, tr(why)) if why else line), t.ORANGE
     if not a.get("enabled"):
-        return "off", "Off", t.LABEL2
+        return "off", tr("Off"), t.LABEL2
     st = a.get("status") or {}
     if st.get("triggered"):
         since = st.get("since")
-        return "running", (f"Running since {when(since)}" if since else "Running"), t.GREEN
+        return "running", (tr("Running since %@", when(since)) if since else tr("Running")), t.GREEN
     last = st.get("last_run")
-    return "waiting", (f"Waiting · last ran {fmt.ago(last)}" if last else "Waiting"), t.LABEL2
+    return "waiting", (tr("Waiting · last ran %@", fmt.ago(last)) if last else tr("Waiting")), t.LABEL2
 
 
 # -- changes ------------------------------------------------------------------------------
@@ -173,20 +180,20 @@ def set_enabled(app, a, on):
     Whatever this screen doesn't know about them goes back as it came."""
     spec = {k: v for k, v in a.items() if k not in ("id", "paused", "status", "action")}
     spec["enabled"] = on
-    app.act("Turning On…" if on else "Turning Off…",
+    app.act(tr("Turning On…") if on else tr("Turning Off…"),
             lambda: app.store.client.put(f"/v1/automations/{quote(a['id'])}", spec),
-            f"{a.get('name')}: {on_off(on)}", refresh=("automations",))
+            tr("%@: %@", a.get("name"), on_off(on)), refresh=("automations",))
 
 
 def pause(app, a, until):
-    app.act("Pausing…",
+    app.act(tr("Pausing…"),
             lambda: app.store.client.post(f"/v1/automations/{quote(a['id'])}/pause", {"until": until}),
-            f"{a.get('name')}: Paused", refresh=("automations",))
+            tr("%@: %@", a.get("name"), tr("Paused")), refresh=("automations",))
 
 
 def resume(app, a):
-    app.act("Resuming…", lambda: app.store.client.post(f"/v1/automations/{quote(a['id'])}/resume"),
-            f"{a.get('name')}: Resumed", refresh=("automations",))
+    app.act(tr("Resuming…"), lambda: app.store.client.post(f"/v1/automations/{quote(a['id'])}/resume"),
+            tr("%@: %@", a.get("name"), tr("Resumed")), refresh=("automations",))
 
 
 def tomorrow_morning():
@@ -197,8 +204,12 @@ def tomorrow_morning():
 
 # -- pages ---------------------------------------------------------------------------------
 
+COUNTS = {"running": n_("%lld running"), "waiting": n_("%lld waiting"),
+          "paused": n_("%lld paused"), "off": n_("%lld off")}
+
+
 class Automations(Page):
-    title = "Automations"
+    title = n_("Automations")
     tab_icon = "zap"
     sources = ("automations",)
 
@@ -208,29 +219,27 @@ class Automations(Page):
         for a in items:
             s = state(a)[0]
             counts[s] = counts.get(s, 0) + 1
-        detail = " · ".join(f"{counts[k]} {k}" for k in ("running", "waiting", "paused", "off")
+        detail = " · ".join(tr(COUNTS[k], counts[k]) for k in ("running", "waiting", "paused", "off")
                             if counts.get(k))
-        p.large_title("Automations", detail=detail or None)
+        p.large_title(tr("Automations"), detail=detail or None)
         if self.store.get("automations") is None:
             err = self.store.errors.get("automations")
-            p.note("This GL-Link has no automations yet: update it from GL-Link on your iPhone "
-                   "or Mac." if err and "404" in err else "Loading…")
+            p.note(tr("This GL-Link has no automations yet: update it from GL-Link on your iPhone or Mac.")
+                   if err and "404" in err else tr("Loading…"))
             return
         if not items:
-            p.note("None yet. Make them in GL-Link on your iPhone or Mac: the router runs them "
-                   "itself, and they show here.")
+            p.note(tr("None yet. Make them in GL-Link on your iPhone or Mac: the router runs them itself, and they show here."))
             return
         rows = []
         for a in items:
             _, line, tint = state(a)
             icon, _ = trigger(a.get("trigger"))
             rows.append({"icon": icon, "icon_tint": tint if tint != t.LABEL2 else t.BLUE,
-                         "label": a.get("name") or "Automation", "detail": line,
+                         "label": a.get("name") or tr("Automation"), "detail": line,
                          "detail_tint": tint, "tint": t.LABEL if a.get("enabled") else t.LABEL2,
                          "tap": lambda i=a["id"]: self.app.push(Automation(self.app, i))})
         p.group(rows)
-        p.note("Pause one, resume it or turn it off here; make and change them in GL-Link on "
-               "your iPhone or Mac.")
+        p.note(tr("Pause one, resume it or turn it off here; make and change them in GL-Link on your iPhone or Mac."))
 
 
 class Automation(Page):
@@ -242,55 +251,55 @@ class Automation(Page):
         self.aid = aid
 
     def paint(self, p):
-        p.back("Automations", self.app.pop)
+        p.back(tr("Automations"), self.app.pop)
         a = find(self.store, self.aid)
         if not a:
-            p.large_title("Automation")
-            p.note("It isn't on the router any more.")
+            p.large_title(tr("Automation"))
+            p.note(tr("It isn't on the router any more."))
             return
         kind, line, tint = state(a)
-        p.large_title(a.get("name") or "Automation")
+        p.large_title(a.get("name") or tr("Automation"))
         p.note(line, tint)
 
-        p.group([{"icon": "power", "icon_tint": t.GREEN, "label": "Enabled",
+        p.group([{"icon": "power", "icon_tint": t.GREEN, "label": tr("Enabled"),
                   "switch": bool(a.get("enabled")),
                   "on_switch": lambda: self._switch(a, not a.get("enabled"))}])
         if a.get("enabled"):
             if kind == "paused":
-                p.button("Resume", lambda: resume(self.app, a))
+                p.button(tr("Resume"), lambda: resume(self.app, a))
             else:
-                p.section("Pause")
+                p.section(tr("Pause"))
                 p.group([
                     {"icon": "circle-pause", "icon_tint": t.ORANGE, "label": label, "chevron": False,
                      "tap": lambda u=until: pause(self.app, a, u() if callable(u) else u)}
                     for label, until in (
-                        ("For 1 Hour", lambda: int(time.time()) + 3600),
-                        ("For 4 Hours", lambda: int(time.time()) + 4 * 3600),
-                        ("Until Tomorrow Morning", tomorrow_morning),
-                        ("Until Resumed", None))])
+                        (tr("For 1 Hour"), lambda: int(time.time()) + 3600),
+                        (tr("For 4 Hours"), lambda: int(time.time()) + 4 * 3600),
+                        (tr("Until Tomorrow Morning"), tomorrow_morning),
+                        (tr("Until Resumed"), None))])
                 if kind == "running" and a.get("undo_at_end"):
-                    p.note("Paused, it gives back what it changed.")
+                    p.note(tr("Paused, it gives back what it changed."))
 
         icon, text = trigger(a.get("trigger"))
-        p.section("When")
+        p.section(tr("When"))
         p.group([{"icon": icon, "icon_tint": t.BLUE, "label": text}])
         if a.get("conditions"):
-            p.section("Only If")
+            p.section(tr("Only If"))
             p.group([{"icon": i, "icon_tint": t.INDIGO, "label": s}
                      for i, s in (trigger(c) for c in a["conditions"])])
-        p.section("Do")
+        p.section(tr("Do"))
         p.group([{"icon": i, "icon_tint": t.TEAL, "label": s, "detail": d}
                  for i, s, d in (action(x) for x in a.get("actions") or [])])
         moment = (a.get("trigger") or {}).get("type") == "time" and a["trigger"].get("end") is None
         if a.get("undo_at_end") and not moment:
-            p.note("Undone when it stops.")
-        p.note("To change it, use GL-Link on your iPhone or Mac.")
+            p.note(tr("Undone when it stops."))
+        p.note(tr("To change it, use GL-Link on your iPhone or Mac."))
 
     def _switch(self, a, on):
         st = (a.get("status") or {})
         if not on and st.get("triggered") and a.get("undo_at_end"):
-            self.app.confirm(f"Turn Off {a.get('name')}?",
-                             "It's running: turning it off gives back what it changed.",
-                             "Turn Off", lambda: set_enabled(self.app, a, False))
+            self.app.confirm(tr("Turn Off %@?", a.get("name")),
+                             tr("It's running: turning it off gives back what it changed."),
+                             tr("Turn Off"), lambda: set_enabled(self.app, a, False))
         else:
             set_enabled(self.app, a, on)

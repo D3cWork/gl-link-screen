@@ -96,8 +96,9 @@ panel goes back to GL's on its own.
 | Drawing | Pillow onto the framebuffer (`/dev/fb0`, RGB565). No images and no UI framework: every icon, tile and switch is drawn at runtime |
 | The look | The app's dark appearance and iOS's tints; Inter for SF Pro, Lucide for SF Symbols, GL's IBM Plex Sans SC for Chinese |
 | Touch | Taps, scrolling, swipe back, and the pull-down from the status bar |
+| Languages | The one picked in GL's web UI (uci `oui-httpd.main.lang`), as GL's own screen: English, Simplified and Traditional Chinese, Japanese, Spanish and French; any other is English. A change applies within 30 s |
 | Data | gllinkd's API on the router (`https://127.0.0.1:9443`), with a token limited to what the screen does |
-| Requirements | Python 3.11 and Pillow 9.5 from GL's feed (no numpy, no other packages); gllinkd 0.57.0 or later for the automation controls |
+| Requirements | Python 3.11 and Pillow 9.5 from GL's feed (no numpy, no other packages); gllinkd 0.57.0 or later for the automation controls, 0.60.0 for gllinkd's own words (refusals, alerts, Health) in the screen's language |
 
 The developer's guide, with the files and running the screen without a router, is
 [glscreen/README.md](glscreen/README.md). In short:

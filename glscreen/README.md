@@ -66,6 +66,26 @@ update, bumped by every pull request that changes the screen ([VERSIONS.md](../V
 
 Python 3.11 and Pillow 9.5 (GL's feed): no numpy, no other packages.
 
+## Languages
+
+The screen speaks the language picked in GL's web UI (uci `oui-httpd.main.lang`; GL's `zh-cn`
+is Simplified Chinese, `zh-tw` Traditional), as GL's own screen does, and looks again every
+30 s. `GLSCREEN_LANG=ja` overrides it (previews, the lab).
+
+- **Its own words** are `tr("English, %@", value)` in the code, with the translations in
+  `locales/<lang>.json`: an object from the English to the language's, a string or plural forms
+  (`{"one", "other"}`), with Apple's specifiers (`%@`, `%lld`, `%1$@`, `%%`), as GL-Link's apps
+  and extensions have them. `n_("…")` marks a text worded where it's shown (a page's title).
+  English is the keys; `en.json` only has English's plural forms.
+- **gllinkd's words** (refusals, alerts, Health issues, a service's title) come as
+  `{"key", "args"}`; the screen words them from the table of the gllinkd it talks to
+  (`GET /v1/words/<lang>`, gllinkd 0.60.0). It sends `X-GLLink-Lang`, so extensions answer in
+  its language too. An older gllinkd's words stay English.
+- **Fonts:** Inter for Latin, GL's IBM Plex Sans SC (on the router) for Chinese and Japanese.
+- **Checking:** `tools/strings.py` lists what's missing or unused in each language (exit 1 if
+  anything is); `--keys` prints every key; `--audit` finds literals that look like words but
+  aren't marked.
+
 ## Files
 
 | | |
@@ -76,5 +96,7 @@ Python 3.11 and Pillow 9.5 (GL's feed): no numpy, no other packages.
 | `theme.py`, `draw.py`, `ui.py` | The look, the primitives, the page painter |
 | `app.py` | Status bar, tab bar, navigation, gestures, alerts, the loop |
 | `quick.py` | Quick Controls and the brightness, pulled down from the status bar |
+| `words.py`, `locales/` | Its language, from GL's web UI; `tr()` for its own words, `say()` for gllinkd's |
+| `fmt.py` | Numbers, durations and dates in that language |
 | `pages/` | One module per tab |
 | `fonts/` | Inter and Lucide, with their licences |
