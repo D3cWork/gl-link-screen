@@ -105,7 +105,8 @@ class App:
         # drawn at most once a second.
         self.urgent = False
         self.kick = threading.Event()
-        # From other threads (GL's monitor over ubus): "tap", "hold", "wake", "reload".
+        # From other threads (GL's monitor over ubus): "tap", "hold", "wake", "reload",
+        # "shutdown" (GL is about to restart or power off the router).
         self.pending_keys = queue.Queue()
         self.stacks = [[cls(self)] for cls in tabs]
         self.tab = 0
@@ -118,6 +119,10 @@ class App:
         self.dialog = None
         self.busy = None
         self.toast = None
+        # What this screen asked for ("restart", "poweroff"), to word GL's shutting down;
+        # `going` once GL has said it is: the last thing drawn.
+        self.leaving = None
+        self.going = None
         self._shown_version = None
         from .quick import Quick
         self.quick = Quick(self)
@@ -176,9 +181,23 @@ class App:
                 self.sleep("power key")
         elif kind == "hold":
             self.wake()
-            if not self.lock:
-                from .pages.more import use_gl_screen
-                use_gl_screen(self)
+            if not self.lock and not self.going:
+                from .pages.more import power_menu
+                power_menu(self)
+        elif kind == "shutdown":
+            self.shutting_down()
+
+    def shutting_down(self):
+        """GL is restarting or powering off the router (from here, the app or GL's web UI): its
+        power-off animation's moment, which GL tells the `gl_screen` object. Lit, and nothing
+        more to touch."""
+        self.going = {"restart": tr("Restarting…"), "poweroff": tr("Powering Off…")}.get(
+            self.leaving, tr("Shutting Down…"))
+        print(f"screen: {self.leaving or 'shutdown'} at {time.monotonic():.2f}", flush=True)
+        self.dialog = self.busy = self.toast = self.drag = None
+        self.quick_k, self.quick_open = 0.0, False
+        self.wake("shutting down")
+        self.dirty = True
 
     def reload_settings(self):
         if self.settings:
@@ -323,7 +342,7 @@ class App:
     def handle(self, kind, x, y, ts):
         if x is None or y is None:
             return
-        if self.asleep:
+        if self.asleep or self.going:
             # Dark is asleep: touches go nowhere, as on GL's screen. The power key wakes it.
             return
         if kind == "down":
@@ -497,7 +516,7 @@ class App:
             self.wake()
             self.say(words.words_of(alerts[-1], "title") or tr("Alert"), t.ORANGE, 5)
         s = self.settings
-        if s and not s.always_on and not self.asleep and not self.busy \
+        if s and not s.always_on and not self.asleep and not self.busy and not self.going \
                 and now - self.last_touch > s.timeout:
             self.sleep()
         if self.display and now - getattr(self, "_bl_checked", 0) >= 2:
@@ -528,6 +547,10 @@ class App:
 
     def frame(self):
         img = Image.new("RGB", (t.W, t.H), t.BG)
+        if self.going:
+            dr.icon(img, t.W / 2, t.H / 2 - 22, "power", 44, t.LABEL2)
+            dr.text(img, (t.W / 2, t.H / 2 + 30), self.going, (17, "semibold"), anchor="ms")
+            return img
         if self.lock:
             self.lock.paint(img)
             return img

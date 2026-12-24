@@ -1,7 +1,8 @@
 """More: Wi-Fi, the repeater, VPN and alerts; this screen; the router's readings, and
-restarting it."""
+restarting it or powering it off. Holding the power key offers the same, as a menu."""
 
 from .. import theme as t
+from ..api import ApiError
 from ..app import Page
 from ..words import n_, tr
 from .alerts import alerts_of
@@ -15,6 +16,42 @@ def use_gl_screen(app):
                 tr("Use GL's"), lambda: app.act(
                     tr("Switching…"), lambda: app.store.client.put("/v1/system/screen", {"ui": "gl"}),
                     tr("GL's screen is starting")))
+
+
+def restart(app):
+    """Restarts the router, through gllinkd (`POST /v1/system/reboot`)."""
+    def go():
+        app.leaving = "restart"
+        app.store.client.post("/v1/system/reboot")
+    app.confirm(tr("Restart the Router?"),
+                tr("Everything connected loses internet for about a minute."), tr("Restart"),
+                lambda: app.act(tr("Restarting…"), go, tr("Restarting: back in about a minute")),
+                destructive=True)
+
+
+def power_off(app):
+    """Powers the router off, through gllinkd (`POST /v1/system/poweroff`, gllinkd 0.61.0)."""
+    def go():
+        app.leaving = "poweroff"
+        try:
+            app.store.client.post("/v1/system/poweroff")
+        except ApiError as e:
+            app.leaving = None
+            if e.status == 404:
+                raise ApiError(tr("Update GL-Link on the router to power it off from here."), 404)
+            raise
+    app.confirm(tr("Power Off the Router?"),
+                tr("Everything connected loses internet. It stays off until you hold its power key."),
+                tr("Power Off"),
+                lambda: app.act(tr("Powering Off…"), go, tr("Powering off")), destructive=True)
+
+
+def power_menu(app):
+    """What holding the power key offers, as GL's screen does: powering off or restarting the
+    router, or handing the panel to GL's screen."""
+    app.choose(tr("Router"), [(tr("Power Off"), False, lambda: power_off(app)),
+                              (tr("Restart"), False, lambda: restart(app)),
+                              (tr("Use GL's Screen"), False, lambda: use_gl_screen(app))])
 
 
 class More(Page):
@@ -61,7 +98,9 @@ class More(Page):
             {"icon": "router", "icon_tint": t.BLUE, "label": tr("Health"),
              "value": health_word(level) if level else None, "tap": self._open("router")},
             {"icon": "rotate-ccw", "icon_tint": t.ORANGE, "label": tr("Restart"), "chevron": False,
-             "tap": self._restart},
+             "tap": lambda: restart(self.app)},
+            {"icon": "power", "icon_tint": t.RED, "label": tr("Power Off"), "chevron": False,
+             "tap": lambda: power_off(self.app)},
         ])
         fw = ((self.store.get("settings") or {}).get("firmware") or {}).get("version")
         if fw:
@@ -85,10 +124,3 @@ class More(Page):
                 from .alerts import Alerts
                 self.app.push(Alerts(self.app))
         return go
-
-    def _restart(self):
-        self.app.confirm(
-            tr("Restart the Router?"),
-            tr("Everything connected loses internet for about a minute."), tr("Restart"),
-            lambda: self.app.act(tr("Restarting…"), lambda: self.store.client.post("/v1/system/reboot"),
-                                 tr("Restarting: back in about a minute")), destructive=True)

@@ -45,8 +45,9 @@ and only while the screen is on. An alert lights the screen and says what it is.
 **Sleep and the lock** (`power.py`, `lock.py`) follow GL's screen settings, set in GL's web UI:
 the timeout, Always On, brightness, and the passcode, asked on waking. Dark means the
 backlight and the panel off, nothing drawn, nothing polled. The power key: a tap sleeps or
-wakes; held a second, it offers GL's screen. While it runs, it answers GL's low-power monitor
-and web UI as `gl_screen` on ubus.
+wakes; held a second (unlocked), it offers Power Off, Restart and GL's screen. While it runs, it
+answers GL's low-power monitor and web UI as `gl_screen` on ubus, and GL's `poweroff anim
+start` (sent as it restarts or powers off the router) leaves it lit, saying so.
 
 ## Its version
 

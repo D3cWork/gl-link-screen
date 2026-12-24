@@ -8,10 +8,11 @@
 - **GL's platform script** sets brightness and the CPU's performance mode, as GL's screen calls
   it (`/etc/gl_screen/platform.sh set_brightness|set_performance|screen_active`).
 - **The power key** (`/dev/input/event1`, `pmic_pwrkey`): a tap sleeps or wakes; held a
-  second, it offers GL's screen. A tap is classified on release after the contact bounce has
+  second, it offers powering off, restarting and GL's screen (unlocked only). A tap is classified on release after the contact bounce has
   settled (bursts up to ~200 ms were measured on the Mudi by gl-e5800-dashboard).
 - **The `gl_screen` ubus object:** while GL's screen is stopped, GL's low-power monitor and web
-  UI still find one: `reload` re-reads the settings, `usb_otg` wakes the screen.
+  UI still find one: `reload` re-reads the settings, `usb_otg` wakes the screen, and
+  `poweroff anim start` (GL restarting or powering off, `system.reboot`/`poweroff`) shows it.
 """
 
 import os
@@ -233,6 +234,8 @@ class GlScreenObject:
                 self.on_key("tap")
             elif method == "power key long press":
                 self.on_key("hold")
+            elif method == "poweroff anim start":
+                self.on_key("shutdown")  # GL restarting or powering off: its animation's moment
             elif method == "power key press":
                 pass  # the press itself; the short or long press that follows decides
             else:
