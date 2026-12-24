@@ -31,7 +31,7 @@ the Mudi 7 alone.
 | Pause it, resume it, turn it on or off; what starts it and what it does | Wi-Fi, the Wi-Fi Repeater, VPN, Alerts, Health, extensions, GL's screen, Restart, Power Off | Health, CPU, memory, temperature and storage |
 
 **The tabs** (icons only): **Overview** · **Cellular** (the SIMs, data this month, which SIM to
-use, Airplane Mode) · **Automations** · **Messages** (conversations, marked read as they open) ·
+use, Cellular Data, Airplane Mode) · **Automations** · **Messages** (conversations, marked read as they open) ·
 **More**.
 
 **Quick Controls:** drag down from the status bar, on any page. The brightness slider comes

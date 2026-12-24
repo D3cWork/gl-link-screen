@@ -1,4 +1,5 @@
-"""Cellular: the SIMs, their data this month, which one to use, Airplane Mode; a SIM's page."""
+"""Cellular: the SIMs, their data this month, which one to use, Cellular Data and Airplane
+Mode; a SIM's page."""
 
 from .. import draw as dr
 from .. import fmt
@@ -64,7 +65,13 @@ class Cellular(Page):
             p.section(tr("Use"))
             p.group([self._choice_row(cell, c) for c in self._choices(cell)])
             p.note(tr("Automatic switches SIM when the one in use loses service."))
-        airplane = (self.store.get("settings") or {}).get("airplane")
+        settings = self.store.get("settings") or {}
+        airplane = settings.get("airplane")
+        data = settings.get("cellular_data")      # gllinkd 0.62.0
+        if data is not None and not airplane:
+            p.group([{"icon": "signal", "icon_tint": t.GREEN, "label": tr("Cellular Data"),
+                      "switch": bool(data), "on_switch": lambda: self._data_switch(not data)}])
+            p.note(tr("Off, the router doesn't use cellular for internet, even if its other connections drop. Texts still work."))
         if airplane is not None:
             p.group([{"icon": "plane", "icon_tint": t.ORANGE, "label": tr("Airplane Mode"),
                       "switch": bool(airplane), "on_switch": lambda: self._airplane(not airplane)}])
@@ -148,6 +155,20 @@ class Cellular(Page):
                     lambda: self.store.client.post("/v1/wan/cellular", change_to(cell, choice)),
                     tr("Switched"), refresh=("wan", "snapshot", "plans")))
         return row
+
+    def _data_switch(self, on):
+        """GL's Data switch, through gllinkd (`PUT /v1/system/cellular-data`)."""
+        def go():
+            self.app.act(tr("Turning Cellular Data on…") if on else tr("Turning Cellular Data off…"),
+                         lambda: self.store.client.put("/v1/system/cellular-data", {"on": on}),
+                         tr("Cellular Data on") if on else tr("Cellular Data off"),
+                         refresh=("settings", "snapshot", "wan"))
+        if on:
+            go()
+        else:
+            self.app.confirm(tr("Turn Off Cellular Data?"),
+                             tr("The router stops using cellular for internet, also as a backup. Texts still work."),
+                             tr("Turn Off"), go, True)
 
     def _airplane(self, on):
         def go():

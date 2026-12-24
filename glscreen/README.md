@@ -20,7 +20,7 @@ SF Pro and SF Symbols are licensed for Apple's platforms only, so they aren't us
 ## Pages
 
 **Overview** (Internet, Battery, the SIM in use, Health, Devices, Uptime) · **Cellular** (the
-SIMs, data this month, which SIM to use, Airplane Mode; a SIM's page) · **Automations**
+SIMs, data this month, which SIM to use, Cellular Data, Airplane Mode; a SIM's page) · **Automations**
 (each one's state; one's page: when, only if, do, and pausing it for 1 or 4 hours, until
 tomorrow morning or until resumed, resuming it, turning it on or off; making and changing them
 stays in the apps) · **Messages** (conversations; one, marked read as it opens) · **More**:
