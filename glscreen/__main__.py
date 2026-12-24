@@ -121,6 +121,17 @@ def preview(app, store, out):
     app.dialog = None
     app.busy = {"label": tr("Switching SIM…"), "start": time.monotonic() - 0.3}
     shot("10-busy")
+    app.busy = None
+    from .pages.more import power_menu, power_off
+    app.tab = 4
+    power_menu(app)
+    shot("19-power")
+    power_off(app)
+    shot("20-power-off")
+    app.dialog = None
+    app.leaving = "poweroff"
+    app.shutting_down()
+    shot("21-shutting-down")
 
 
 if __name__ == "__main__":

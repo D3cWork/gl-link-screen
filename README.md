@@ -28,7 +28,7 @@ the Mudi 7 alone.
 | An automation | More | Router |
 |:---:|:---:|:---:|
 | <img src="docs/images/automation.png" width="200" alt="An automation"> | <img src="docs/images/more.png" width="200" alt="More"> | <img src="docs/images/router.png" width="200" alt="Router"> |
-| Pause it, resume it, turn it on or off; what starts it and what it does | Wi-Fi, the Wi-Fi Repeater, VPN, Alerts, Health, extensions, GL's screen, Restart | Health, CPU, memory, temperature and storage |
+| Pause it, resume it, turn it on or off; what starts it and what it does | Wi-Fi, the Wi-Fi Repeater, VPN, Alerts, Health, extensions, GL's screen, Restart, Power Off | Health, CPU, memory, temperature and storage |
 
 **The tabs** (icons only): **Overview** · **Cellular** (the SIMs, data this month, which SIM to
 use, Airplane Mode) · **Automations** · **Messages** (conversations, marked read as they open) ·
@@ -63,7 +63,9 @@ screen is on. An alert lights the screen and says what it is.
 **Sleep, the passcode and the power key** follow GL's screen settings, set in GL's web UI: the
 timeout, Always On, the brightness and the passcode, asked on waking. Asleep means the backlight
 and the panel off, nothing drawn and nothing polled. Tap the power key to sleep or wake; hold it
-for a second and it offers GL's screen.
+for a second, unlocked, for **Power Off**, **Restart** or GL's screen. Power Off is also in
+**More**, with Restart (it needs gllinkd 0.61.0); whoever powers the router off, here, in the app
+or in GL's web UI, the screen says so until it goes dark.
 
 The pictures come from the screen's own renderer, fed made-up data.
 
@@ -86,7 +88,7 @@ carries has a higher [`VERSION`](VERSION) than the router's. The same version is
 whatever commit it was built from. The rules are in [VERSIONS.md](VERSIONS.md).
 
 **Getting GL's screen back.** GL's screen stays installed. Switch to it by holding the power key
-for a second, from **More → Use GL's Screen**, or in the app. If GL-Link's screen fails three times in a row, the
+for a second and choosing **Use GL's Screen**, from **More → Use GL's Screen**, or in the app. If GL-Link's screen fails three times in a row, the
 panel goes back to GL's on its own.
 
 ## How it works

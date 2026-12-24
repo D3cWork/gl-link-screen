@@ -234,8 +234,12 @@ class Quick:
         self.app.confirm(tr("Restart %@?", self.name()),
                          tr("It goes offline for about two minutes. Wi-Fi, internet and texts stop until it's back."),
                          tr("Restart"), lambda: self.app.act(
-                             tr("Restarting…"), lambda: self.store.client.post("/v1/system/reboot"),
+                             tr("Restarting…"), self._reboot,
                              tr("Restarting: back in about two minutes")), True)
+
+    def _reboot(self):
+        self.app.leaving = "restart"
+        self.store.client.post("/v1/system/reboot")
 
     # -- drawing ----------------------------------------------------------------------------
 
