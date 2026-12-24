@@ -30,6 +30,7 @@ as older than any version.
 
 | Version | Date | Commit | What |
 |---|---|---|---|
+| 0.8.0 | 2026-12-24 | | Cellular Data on and off, on the Cellular page, as GL's Data switch (gllinkd 0.62.0) |
 | 0.7.0 | 2026-12-23 | | Power Off, in More and from holding the power key (with Restart and GL's screen); lit and saying so while the router restarts or powers off (gllinkd 0.61.0) |
 | 0.6.1 | 2026-12-23 | | The passcode's empty dots are rings again, not crescents |
 | 0.6.0 | 2026-12-22 | | In GL's web UI language (uci `oui-httpd.main.lang`): English, Simplified and Traditional Chinese, Japanese, Spanish, French; gllinkd's words from its own table (gllinkd 0.60.0) |
