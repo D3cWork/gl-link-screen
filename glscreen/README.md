@@ -25,9 +25,10 @@ SIMs, data this month, which SIM to use, Cellular Data, Airplane Mode; a SIM's p
 tomorrow morning or until resumed, resuming it, turning it on or off; making and changing them
 stays in the apps) · **Messages** (conversations; one, marked read as it opens) · **More**:
 Wi-Fi (networks on and off), Wi-Fi Repeater (nearby networks, joining, with the on-screen
-keyboard), VPN (connect, disconnect), Alerts, Health, GL's screen, Restart. Internet's uplinks
-open from Overview; **Router** (Health and the system's readings) from Overview's Health tile
-and More → Health.
+keyboard), VPN (connect, disconnect), Alerts, Health, GL's screen, Restart. **Internet** opens
+from Overview: the uplinks, the mode (Failover, Load Balance), their order and weights.
+**Router** (Health and the system's readings) opens from Overview's Health tile and More →
+Health.
 
 **Quick Controls**, pulled down from the status bar (`quick.py`): the brightness, then the
 app's Quick Controls tiles with its words: Wi-Fi, Guest Wi-Fi, VPN, Airplane, SIM,
