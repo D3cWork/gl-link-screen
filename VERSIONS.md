@@ -30,6 +30,7 @@ as older than any version.
 
 | Version | Date | Commit | What |
 |---|---|---|---|
+| 0.9.0 | 2026-12-26 | | Internet: the mode (Failover or Load Balance), the uplinks' order (Use First, Move Up, Move Down) and their weights, as in the app; load balancing shows as Load Balance, where it showed "—" |
 | 0.8.0 | 2026-12-24 | | Cellular Data on and off, on the Cellular page, as GL's Data switch (gllinkd 0.62.0) |
 | 0.7.0 | 2026-12-23 | | Power Off, in More and from holding the power key (with Restart and GL's screen); lit and saying so while the router restarts or powers off (gllinkd 0.61.0) |
 | 0.6.1 | 2026-12-23 | | The passcode's empty dots are rings again, not crescents |

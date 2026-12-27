@@ -75,6 +75,14 @@ def preview(app, store, out):
     app.tab = 0
     app.stacks[0].append(Internet(app))
     shot("6-internet")
+    inet, wan = app.stacks[0][1], store.get("wan") or {}
+    ifaces = sorted(wan.get("interfaces") or [], key=lambda i: i.get("priority", 99))
+    if len(ifaces) > 1:
+        inet._uplink_menu(wan.get("policy"), ifaces, 1)
+        shot("22-uplink")
+        inet._mode_menu(wan.get("policy"))
+        shot("23-mode")
+        app.dialog = None
     app.stacks[0][1:] = [Slot(app, "sim1")]
     shot("7-sim")
     app.stacks[0][1:] = [Router(app, back="Overview")]
